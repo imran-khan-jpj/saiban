@@ -58,7 +58,7 @@ export function CustomerProfileHeader({
       </Link>
 
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div className="flex items-start gap-4 min-w-0">
+        <div className="flex flex-1 items-start gap-4 min-w-0">
           <CustomerAvatar
             firstName={firstName}
             lastName={lastName}
@@ -100,7 +100,7 @@ export function CustomerProfileHeader({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
           <Button variant="outline" size="sm" onClick={onEdit}>
             <IconPencil className="h-4 w-4 mr-1.5" />
             Edit
