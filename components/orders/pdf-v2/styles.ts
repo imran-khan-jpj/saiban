@@ -23,7 +23,7 @@ export const pdfV2Styles = StyleSheet.create({
   page: {
     paddingTop: 22,
     paddingHorizontal: 24,
-    paddingBottom: 46,
+    paddingBottom: 72,
     fontSize: 8,
     fontFamily: "Helvetica",
     color: tokens.ink,
@@ -353,7 +353,7 @@ export const pdfV2Styles = StyleSheet.create({
   /* ---------------------------------------------------------------- footer */
   footer: {
     position: "absolute",
-    bottom: 18,
+    bottom: 38,
     left: 24,
     right: 24,
     flexDirection: "row",
