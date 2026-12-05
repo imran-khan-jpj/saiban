@@ -147,7 +147,7 @@ export function Customers() {
       {
         accessorKey: "name",
         header: "Customer",
-        size: 320,
+        size: 250,
         cell: ({ row }) => {
           const c = row.original;
           const fullName = `${c.firstName} ${c.lastName ?? ""}`.trim();
@@ -183,7 +183,7 @@ export function Customers() {
       {
         accessorKey: "phoneNumber",
         header: "Phone",
-        size: 170,
+        size: 150,
         cell: ({ row }) => {
           const phone = row.original.phoneNumber;
           if (!phone) {
@@ -204,7 +204,7 @@ export function Customers() {
       {
         accessorKey: "address",
         header: "Address",
-        size: 280,
+        size: 240,
         cell: ({ row }) => {
           const c = row.original;
           const address = [c.streetAddress, c.city, c.state]
@@ -236,7 +236,7 @@ export function Customers() {
       {
         accessorKey: "createdAt",
         header: "Added",
-        size: 130,
+        size: 110,
         cell: ({ row }) => (
           <div className="text-xs text-muted-foreground tabular-nums">
             {formatDate(row.original.createdAt)}
@@ -246,7 +246,7 @@ export function Customers() {
       {
         id: "actions",
         header: () => <div className="text-right">Actions</div>,
-        size: 80,
+        size: 72,
         cell: ({ row }) => (
           <div className="flex justify-end">
             <CustomerRowActions

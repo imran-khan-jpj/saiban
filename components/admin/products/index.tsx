@@ -120,7 +120,7 @@ export function Products() {
       {
         accessorKey: "name",
         header: "Product",
-        size: 320,
+        size: 240,
         cell: ({ row }) => (
           <div className="min-w-0">
             <p className="truncate text-sm font-semibold text-foreground">
@@ -136,7 +136,7 @@ export function Products() {
       {
         accessorKey: "formulation",
         header: "Formulation",
-        size: 130,
+        size: 115,
         cell: ({ row }) => (
           <Badge
             variant="outline"
@@ -149,7 +149,7 @@ export function Products() {
       {
         accessorKey: "quantityInStock",
         header: "Stock",
-        size: 200,
+        size: 145,
         cell: ({ row }) => (
           <StockIndicator
             quantity={row.original.quantityInStock}
@@ -160,7 +160,7 @@ export function Products() {
       {
         accessorKey: "purchasePrice",
         header: () => <div className="text-right">Cost</div>,
-        size: 120,
+        size: 105,
         cell: ({ row }) => {
           const cost = parseCurrency(row.original.purchasePrice);
           return (
@@ -173,7 +173,7 @@ export function Products() {
       {
         accessorKey: "unitPrice",
         header: () => <div className="text-right">Sale price</div>,
-        size: 150,
+        size: 125,
         cell: ({ row }) => {
           const cost = parseCurrency(row.original.purchasePrice);
           const margin =
@@ -203,7 +203,7 @@ export function Products() {
       {
         accessorKey: "createdAt",
         header: "Added",
-        size: 130,
+        size: 105,
         cell: ({ row }) => (
           <div className="text-xs text-muted-foreground tabular-nums">
             {formatDate(row.original.createdAt)}
@@ -213,7 +213,7 @@ export function Products() {
       {
         id: "actions",
         header: () => <div className="text-right">Actions</div>,
-        size: 80,
+        size: 72,
         cell: ({ row }) => (
           <div className="flex justify-end">
             <ProductRowActions

@@ -30,13 +30,13 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
-  Table,
   TableBody,
   TableCell,
   TableHead,
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { cn } from "@/lib/utils";
 
 // Helper function to create default columns with optional select
 export function createDefaultColumns<TData extends { id: number | string }>(
@@ -77,6 +77,7 @@ export function DataTable<TData extends { id: number | string }>({
   data: initialData,
   columns: userColumns,
   enableRowSelection = true,
+  pinRightColumn = true,
   pageCount,
   onPaginationChange,
   pagination: externalPagination,
@@ -86,6 +87,8 @@ export function DataTable<TData extends { id: number | string }>({
   data: TData[];
   columns: ColumnDef<TData>[];
   enableRowSelection?: boolean;
+  /** Pin the rightmost column (e.g. Actions or Amount) when horizontally scrolling. */
+  pinRightColumn?: boolean;
   pageCount?: number;
   onPaginationChange?: (pagination: {
     pageIndex: number;
@@ -148,21 +151,62 @@ export function DataTable<TData extends { id: number | string }>({
     getPaginationRowModel: getPaginationRowModel(),
   });
 
+  const scrollContainerRef = React.useRef<HTMLDivElement>(null);
+  const [canScrollRight, setCanScrollRight] = React.useState(false);
+
+  const updateScrollState = React.useCallback(() => {
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    setCanScrollRight(el.scrollWidth - el.clientWidth - el.scrollLeft > 1);
+  }, []);
+
+  React.useEffect(() => {
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    updateScrollState();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(updateScrollState);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [updateScrollState, columns, initialData.length]);
+
+  const totalSize = table.getTotalSize();
+
   return (
     <div className="flex flex-col h-full min-h-0">
       <div className="flex-1 overflow-hidden flex flex-col min-h-0">
-        {/* Fixed Header */}
-        <div className="shrink-0 border-b bg-muted overflow-hidden">
-          <Table className="table-fixed">
-            <TableHeader>
+        {/* Single scroll container wrapping one <table> so thead and tbody scroll in lockstep */}
+        <div
+          ref={scrollContainerRef}
+          onScroll={updateScrollState}
+          className="relative flex-1 min-h-0 w-full overflow-x-auto"
+        >
+          <table
+            className="w-full table-fixed caption-bottom border-separate border-spacing-0 text-sm"
+            style={{ minWidth: `${totalSize}px` }}
+          >
+            <TableHeader className="[&_tr]:border-0">
               {table.getHeaderGroups().map((headerGroup) => (
-                <TableRow key={headerGroup.id}>
-                  {headerGroup.headers.map((header) => {
+                <TableRow
+                  key={headerGroup.id}
+                  className="border-0 hover:bg-transparent"
+                >
+                  {headerGroup.headers.map((header, idx) => {
+                    const isPinnedRight =
+                      pinRightColumn &&
+                      idx === headerGroup.headers.length - 1;
                     return (
                       <TableHead
                         key={header.id}
                         colSpan={header.colSpan}
                         style={{ width: header.getSize() }}
+                        className={cn(
+                          "sticky top-0 z-10 border-b bg-muted whitespace-nowrap",
+                          isPinnedRight && "right-0 z-20",
+                          isPinnedRight &&
+                            canScrollRight &&
+                            "shadow-[-8px_0_12px_-6px_rgba(0,0,0,0.14)] dark:shadow-[-8px_0_12px_-6px_rgba(0,0,0,0.45)]",
+                        )}
                       >
                         {header.isPlaceholder
                           ? null
@@ -176,34 +220,44 @@ export function DataTable<TData extends { id: number | string }>({
                 </TableRow>
               ))}
             </TableHeader>
-          </Table>
-        </div>
-
-        {/* Scrollable Body */}
-        <div className="flex-1 overflow-auto min-h-0">
-          <Table className="table-fixed">
-            <TableBody>
+            <TableBody className="[&_tr:last-child_td]:border-b-0">
               {table.getRowModel().rows?.length ? (
-                table.getRowModel().rows.map((row) => (
-                  <TableRow
-                    key={row.id}
-                    data-state={row.getIsSelected() && "selected"}
-                  >
-                    {row.getVisibleCells().map((cell) => (
-                      <TableCell
-                        key={cell.id}
-                        style={{ width: cell.column.getSize() }}
-                      >
-                        {flexRender(
-                          cell.column.columnDef.cell,
-                          cell.getContext(),
-                        )}
-                      </TableCell>
-                    ))}
-                  </TableRow>
-                ))
+                table.getRowModel().rows.map((row) => {
+                  const visibleCells = row.getVisibleCells();
+                  return (
+                    <TableRow
+                      key={row.id}
+                      data-state={row.getIsSelected() && "selected"}
+                      className="group border-0"
+                    >
+                      {visibleCells.map((cell, idx) => {
+                        const isPinnedRight =
+                          pinRightColumn && idx === visibleCells.length - 1;
+                        return (
+                          <TableCell
+                            key={cell.id}
+                            style={{ width: cell.column.getSize() }}
+                            className={cn(
+                              "border-b",
+                              isPinnedRight &&
+                                "sticky right-0 z-10 bg-card transition-colors group-hover:bg-muted group-data-[state=selected]:bg-muted",
+                              isPinnedRight &&
+                                canScrollRight &&
+                                "shadow-[-8px_0_12px_-6px_rgba(0,0,0,0.14)] dark:shadow-[-8px_0_12px_-6px_rgba(0,0,0,0.45)]",
+                            )}
+                          >
+                            {flexRender(
+                              cell.column.columnDef.cell,
+                              cell.getContext(),
+                            )}
+                          </TableCell>
+                        );
+                      })}
+                    </TableRow>
+                  );
+                })
               ) : (
-                <TableRow>
+                <TableRow className="border-0">
                   <TableCell
                     colSpan={columns.length}
                     className="h-24 text-center"
@@ -213,9 +267,9 @@ export function DataTable<TData extends { id: number | string }>({
                 </TableRow>
               )}
             </TableBody>
-          </Table>
+          </table>
         </div>
-        <div className="border-t bg-background flex items-center justify-end px-4 py-2">
+        <div className="border-t bg-background rounded-b-xl flex items-center justify-end px-4 py-2">
           <div className="flex w-full items-center gap-8 lg:w-fit">
             <div className="hidden items-center gap-2 lg:flex">
               <Label

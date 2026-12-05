@@ -140,7 +140,7 @@ export function Orders() {
       {
         accessorKey: "customerId",
         header: "Customer",
-        size: 360,
+        size: 250,
         cell: ({ row }) => {
           const c = row.original.customerId;
           const fullName = `${c.firstName} ${c.lastName ?? ""}`.trim();
@@ -182,7 +182,7 @@ export function Orders() {
       {
         accessorKey: "items",
         header: () => <div className="text-center">Items</div>,
-        size: 70,
+        size: 64,
         cell: ({ row }) => (
           <div className="text-center text-sm tabular-nums text-muted-foreground">
             {row.original.items.length}
@@ -191,10 +191,10 @@ export function Orders() {
       },
       {
         accessorKey: "grandTotal",
-        header: () => <div className="text-right pr-6">Total</div>,
-        size: 160,
+        header: () => <div className="text-right pr-3">Total</div>,
+        size: 130,
         cell: ({ row }) => (
-          <div className="text-right pr-6 text-sm font-semibold tabular-nums tracking-tight">
+          <div className="text-right pr-3 text-sm font-semibold tabular-nums tracking-tight">
             {formatCurrency(row.original.grandTotal)}
           </div>
         ),
@@ -202,7 +202,7 @@ export function Orders() {
       {
         accessorKey: "status",
         header: "Status",
-        size: 200,
+        size: 185,
         cell: ({ row }) => {
           const isPending = row.original.status === "pending";
           return (
@@ -243,7 +243,7 @@ export function Orders() {
       {
         accessorKey: "createdAt",
         header: "Date",
-        size: 130,
+        size: 105,
         cell: ({ row }) => (
           <div className="text-xs text-muted-foreground tabular-nums">
             {formatDate(row.original.createdAt)}
@@ -253,7 +253,7 @@ export function Orders() {
       {
         id: "actions",
         header: () => <div className="text-right">Actions</div>,
-        size: 80,
+        size: 72,
         cell: ({ row }) => (
           <div className="flex justify-end">
             <OrderRowActions

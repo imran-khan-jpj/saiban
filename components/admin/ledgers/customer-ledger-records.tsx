@@ -116,7 +116,7 @@ export function CustomerLedgerRecords({
       {
         accessorKey: "sourceType",
         header: "Source",
-        size: 280,
+        size: 240,
         cell: ({ row }) => {
           const Icon = SOURCE_ICONS[row.original.sourceType] ?? IconReceipt;
           const label =
@@ -145,7 +145,7 @@ export function CustomerLedgerRecords({
       {
         accessorKey: "createdAt",
         header: "Date",
-        size: 160,
+        size: 120,
         cell: ({ row }) => (
           <div className="text-xs text-muted-foreground tabular-nums">
             {formatDate(row.original.createdAt)}
@@ -155,7 +155,7 @@ export function CustomerLedgerRecords({
       {
         accessorKey: "entryType",
         header: "Type",
-        size: 130,
+        size: 105,
         cell: ({ row }) => {
           const isDebit = row.original.entryType === "debit";
           return (
@@ -179,14 +179,14 @@ export function CustomerLedgerRecords({
       },
       {
         accessorKey: "amount",
-        header: () => <div className="text-right pr-6">Amount</div>,
-        size: 240,
+        header: () => <div className="text-right">Amount</div>,
+        size: 150,
         cell: ({ row }) => {
           const isDebit = row.original.entryType === "debit";
           return (
             <div
               className={cn(
-                "text-right pr-6 text-sm font-semibold tabular-nums tracking-tight",
+                "text-right text-sm font-semibold tabular-nums tracking-tight",
                 isDebit
                   ? "text-red-700 dark:text-red-400"
                   : "text-emerald-700 dark:text-emerald-400",
