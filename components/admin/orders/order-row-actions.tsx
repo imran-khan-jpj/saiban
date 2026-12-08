@@ -41,6 +41,7 @@ export function OrderRowActions({
           size="icon"
           className="h-8 w-8 text-muted-foreground hover:text-foreground"
           aria-label="Row actions"
+          onClick={(e) => e.stopPropagation()}
         >
           <IconDots className="h-4 w-4" />
         </Button>
