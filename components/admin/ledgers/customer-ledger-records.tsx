@@ -5,6 +5,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ColumnDef } from "@tanstack/react-table";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Spinner } from "@/components/ui/spinner";
 import {
   IconArrowDownRight,
@@ -12,23 +19,39 @@ import {
   IconArrowRight,
   IconArrowUpRight,
   IconCash,
+  IconDownload,
   IconMail,
   IconMapPin,
   IconPhone,
+  IconPlus,
+  IconPrinter,
   IconReceipt,
   IconScale,
   IconShoppingCart,
 } from "@tabler/icons-react";
+import { toast } from "sonner";
 import dayjs from "dayjs";
 
 import { DataTable } from "@/components/data-table";
 import { useGetCustomerById } from "@/app/api/customers/use-get-by-id";
+import { useRecordPayment } from "@/app/api/customers/use-record-payment";
 import {
+  fetchAllCustomerLedgerEntries,
   useGetCustomerLedgerEntries,
   type CustomerLedgerEntry,
 } from "@/app/api/ledgers/use-get-customer-entries";
 import { CustomerAvatar } from "@/components/admin/customers/customer-avatar";
+import {
+  PaymentForm,
+  type PaymentFormOutput,
+} from "@/components/admin/customers/payment-form";
 import { useOrderInvoiceLookup } from "@/app/api/orders/use-order-invoice-lookup";
+import {
+  buildLedgerCsv,
+  buildLedgerPrintHtml,
+  printHtmlDocument,
+  triggerCsvDownload,
+} from "@/lib/ledger-export";
 import {
   normalizeOrderNote,
   resolveLedgerOrderReference,
@@ -84,14 +107,26 @@ export function CustomerLedgerRecords({
   const router = useRouter();
   const [startDate, setStartDate] = React.useState<Date | undefined>();
   const [endDate, setEndDate] = React.useState<Date | undefined>();
+  const [isPaymentDialogOpen, setIsPaymentDialogOpen] = React.useState(false);
+  const [isExporting, setIsExporting] = React.useState(false);
+  const [isPrinting, setIsPrinting] = React.useState(false);
   const [pagination, setPagination] = React.useState({
     pageIndex: 0,
     pageSize: 10,
   });
 
+  const recordPayment = useRecordPayment();
+
   React.useEffect(() => {
     setPagination((prev) => ({ ...prev, pageIndex: 0 }));
   }, [startDate, endDate]);
+
+  const startDateParam = startDate
+    ? dayjs(startDate).format("YYYY-MM-DD")
+    : undefined;
+  const endDateParam = endDate
+    ? dayjs(endDate).format("YYYY-MM-DD")
+    : undefined;
 
   const { data: customer, isLoading: isLoadingCustomer } =
     useGetCustomerById(customerId);
@@ -101,8 +136,8 @@ export function CustomerLedgerRecords({
       customerId,
       pagination.pageIndex + 1,
       pagination.pageSize,
-      startDate ? dayjs(startDate).format("YYYY-MM-DD") : undefined,
-      endDate ? dayjs(endDate).format("YYYY-MM-DD") : undefined,
+      startDateParam,
+      endDateParam,
     );
 
   const entries = React.useMemo(
@@ -241,6 +276,89 @@ export function CustomerLedgerRecords({
         .join(", ")
     : "";
 
+  const handleRecordPayment = (formData: PaymentFormOutput) => {
+    recordPayment.mutate(
+      {
+        customerId,
+        orderId: formData.orderId || undefined,
+        amount: formData.amount,
+        paymentMethod: formData.paymentMethod,
+        paymentDate: formData.paymentDate,
+        note: formData.note,
+      },
+      {
+        onSuccess: () => {
+          toast.success("Payment recorded");
+          setIsPaymentDialogOpen(false);
+        },
+        onError: (err) => {
+          toast.error(`Failed to record payment: ${err.message}`);
+        },
+      },
+    );
+  };
+
+  const handleExportCsv = async () => {
+    try {
+      setIsExporting(true);
+      const allEntries = await fetchAllCustomerLedgerEntries(customerId, {
+        startDate: startDateParam,
+        endDate: endDateParam,
+      });
+      if (allEntries.length === 0) {
+        toast.info("No ledger records to export");
+        return;
+      }
+      const csv = buildLedgerCsv(allEntries, {
+        fallbackCustomerName: fullName,
+        invoiceByOrderId,
+      });
+      const slug = (fullName || customerId)
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-|-$/g, "");
+      triggerCsvDownload(csv, `ledger-${slug}-${dayjs().format("YYYY-MM-DD")}.csv`);
+      toast.success(
+        `Exported ${allEntries.length} ledger ${allEntries.length === 1 ? "record" : "records"}`,
+      );
+    } catch (err) {
+      toast.error(
+        `Failed to export ledger: ${err instanceof Error ? err.message : "Unknown error"}`,
+      );
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
+  const handlePrintLedger = async () => {
+    try {
+      setIsPrinting(true);
+      const allEntries = await fetchAllCustomerLedgerEntries(customerId, {
+        startDate: startDateParam,
+        endDate: endDateParam,
+      });
+      if (allEntries.length === 0) {
+        toast.info("No ledger records to print");
+        return;
+      }
+      const html = buildLedgerPrintHtml(allEntries, {
+        title: fullName ? `${fullName} — Ledger Statement` : "Customer Ledger Statement",
+        subtitle: customer?.phoneNumber || customer?.email || undefined,
+        fallbackCustomerName: fullName,
+        startDate,
+        endDate,
+        invoiceByOrderId,
+      });
+      printHtmlDocument(html);
+    } catch (err) {
+      toast.error(
+        `Failed to prepare printable ledger: ${err instanceof Error ? err.message : "Unknown error"}`,
+      );
+    } finally {
+      setIsPrinting(false);
+    }
+  };
+
   if (isLoadingCustomer) {
     return (
       <div className="flex items-center justify-center py-20">
@@ -312,12 +430,44 @@ export function CustomerLedgerRecords({
             </div>
           </div>
 
-          <Button asChild variant="outline" size="sm">
-            <Link href={`/admin/customers/${customer._id}`}>
-              View customer profile
-              <IconArrowRight className="h-3.5 w-3.5 ml-1" />
-            </Link>
-          </Button>
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleExportCsv}
+              disabled={isExporting || isLoading || totalCount === 0}
+            >
+              {isExporting ? (
+                <Spinner className="mr-1.5 h-4 w-4" />
+              ) : (
+                <IconDownload className="mr-1.5 h-4 w-4" />
+              )}
+              {isExporting ? "Exporting…" : "Export CSV"}
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handlePrintLedger}
+              disabled={isPrinting || isLoading || totalCount === 0}
+            >
+              {isPrinting ? (
+                <Spinner className="mr-1.5 h-4 w-4" />
+              ) : (
+                <IconPrinter className="mr-1.5 h-4 w-4" />
+              )}
+              {isPrinting ? "Preparing…" : "Print Ledger"}
+            </Button>
+            <Button asChild variant="outline" size="sm">
+              <Link href={`/admin/customers/${customer._id}`}>
+                View customer profile
+                <IconArrowRight className="h-3.5 w-3.5 ml-1" />
+              </Link>
+            </Button>
+            <Button size="sm" onClick={() => setIsPaymentDialogOpen(true)}>
+              <IconPlus className="mr-1.5 h-4 w-4" />
+              Record payment
+            </Button>
+          </div>
         </header>
       )}
 
@@ -383,6 +533,30 @@ export function CustomerLedgerRecords({
           )}
         </div>
       </div>
+
+      {/* Record payment dialog */}
+      {customer && (
+        <Dialog
+          open={isPaymentDialogOpen}
+          onOpenChange={setIsPaymentDialogOpen}
+        >
+          <DialogContent className="max-w-lg">
+            <DialogHeader>
+              <DialogTitle>Record payment</DialogTitle>
+              <DialogDescription>
+                Record a payment received from {fullName}.
+              </DialogDescription>
+            </DialogHeader>
+            <PaymentForm
+              customerId={customerId}
+              currentBalance={customer.balance}
+              onSubmit={handleRecordPayment}
+              onCancel={() => setIsPaymentDialogOpen(false)}
+              isSubmitting={recordPayment.isPending}
+            />
+          </DialogContent>
+        </Dialog>
+      )}
     </div>
   );
 }

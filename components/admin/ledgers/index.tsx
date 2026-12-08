@@ -4,6 +4,14 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ColumnDef } from "@tanstack/react-table";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
   Tooltip,
   TooltipContent,
@@ -15,18 +23,34 @@ import {
   IconArrowDownRight,
   IconArrowUpRight,
   IconCash,
+  IconDownload,
+  IconPlus,
+  IconPrinter,
   IconReceipt,
   IconScale,
   IconShoppingCart,
 } from "@tabler/icons-react";
+import { toast } from "sonner";
 
 import { DataTable } from "@/components/data-table";
 import {
+  fetchAllLedgerEntries,
   useGetAllLedgerEntries,
   type LedgerEntry,
 } from "@/app/api/ledgers/use-get-all";
+import { useRecordPayment } from "@/app/api/customers/use-record-payment";
 import { CustomerAvatar } from "@/components/admin/customers/customer-avatar";
+import {
+  PaymentForm,
+  type PaymentFormOutput,
+} from "@/components/admin/customers/payment-form";
 import { useOrderInvoiceLookup } from "@/app/api/orders/use-order-invoice-lookup";
+import {
+  buildLedgerCsv,
+  buildLedgerPrintHtml,
+  printHtmlDocument,
+  triggerCsvDownload,
+} from "@/lib/ledger-export";
 import {
   normalizeOrderNote,
   resolveLedgerOrderReference,
@@ -56,22 +80,112 @@ export function Ledgers() {
   const [customerId, setCustomerId] = React.useState("");
   const [startDate, setStartDate] = React.useState<Date | undefined>();
   const [endDate, setEndDate] = React.useState<Date | undefined>();
+  const [isPaymentDialogOpen, setIsPaymentDialogOpen] = React.useState(false);
+  const [isExporting, setIsExporting] = React.useState(false);
+  const [isPrinting, setIsPrinting] = React.useState(false);
   const [pagination, setPagination] = React.useState({
     pageIndex: 0,
     pageSize: 10,
   });
 
+  const recordPayment = useRecordPayment();
+
   React.useEffect(() => {
     setPagination((prev) => ({ ...prev, pageIndex: 0 }));
   }, [customerId, startDate, endDate]);
+
+  const startDateParam = startDate
+    ? dayjs(startDate).format("YYYY-MM-DD")
+    : undefined;
+  const endDateParam = endDate
+    ? dayjs(endDate).format("YYYY-MM-DD")
+    : undefined;
 
   const { data, isLoading, isFetching, isError, error } = useGetAllLedgerEntries(
     pagination.pageIndex + 1,
     pagination.pageSize,
     customerId || undefined,
-    startDate ? dayjs(startDate).format("YYYY-MM-DD") : undefined,
-    endDate ? dayjs(endDate).format("YYYY-MM-DD") : undefined,
+    startDateParam,
+    endDateParam,
   );
+
+  const handleRecordPayment = (formData: PaymentFormOutput) => {
+    if (!formData.customerId) return;
+    recordPayment.mutate(
+      {
+        customerId: formData.customerId,
+        orderId: formData.orderId || undefined,
+        amount: formData.amount,
+        paymentMethod: formData.paymentMethod,
+        paymentDate: formData.paymentDate,
+        note: formData.note,
+      },
+      {
+        onSuccess: () => {
+          toast.success("Payment recorded");
+          setIsPaymentDialogOpen(false);
+        },
+        onError: (err) => {
+          toast.error(`Failed to record payment: ${err.message}`);
+        },
+      },
+    );
+  };
+
+  const handleExportCsv = async () => {
+    try {
+      setIsExporting(true);
+      const allEntries = await fetchAllLedgerEntries({
+        customerId: customerId || undefined,
+        startDate: startDateParam,
+        endDate: endDateParam,
+      });
+      if (allEntries.length === 0) {
+        toast.info("No ledger entries to export");
+        return;
+      }
+      const csv = buildLedgerCsv(allEntries, { invoiceByOrderId });
+      const dateStamp = dayjs().format("YYYY-MM-DD");
+      triggerCsvDownload(csv, `ledger-${dateStamp}.csv`);
+      toast.success(
+        `Exported ${allEntries.length} ledger ${allEntries.length === 1 ? "entry" : "entries"}`,
+      );
+    } catch (err) {
+      toast.error(
+        `Failed to export ledger: ${err instanceof Error ? err.message : "Unknown error"}`,
+      );
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
+  const handlePrintLedger = async () => {
+    try {
+      setIsPrinting(true);
+      const allEntries = await fetchAllLedgerEntries({
+        customerId: customerId || undefined,
+        startDate: startDateParam,
+        endDate: endDateParam,
+      });
+      if (allEntries.length === 0) {
+        toast.info("No ledger entries to print");
+        return;
+      }
+      const html = buildLedgerPrintHtml(allEntries, {
+        title: "Ledger Statement",
+        startDate,
+        endDate,
+        invoiceByOrderId,
+      });
+      printHtmlDocument(html);
+    } catch (err) {
+      toast.error(
+        `Failed to prepare printable ledger: ${err instanceof Error ? err.message : "Unknown error"}`,
+      );
+    } finally {
+      setIsPrinting(false);
+    }
+  };
 
   const entries = React.useMemo(
     () =>
@@ -250,14 +364,49 @@ export function Ledgers() {
   return (
     <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-6 px-4 pb-10 pt-6 sm:px-6">
       {/* Header */}
-      <header className="flex flex-col gap-1">
-        <p className="text-xs font-medium text-muted-foreground">Finance</p>
-        <h1 className="text-3xl font-semibold tracking-tight text-foreground">
-          Ledger
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Every credit and debit recorded across all customer accounts.
-        </p>
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="flex flex-col gap-1">
+          <p className="text-xs font-medium text-muted-foreground">Finance</p>
+          <h1 className="text-3xl font-semibold tracking-tight text-foreground">
+            Ledger
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Every credit and debit recorded across all customer accounts.
+          </p>
+        </div>
+
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleExportCsv}
+            disabled={isExporting || isLoading || totalCount === 0}
+          >
+            {isExporting ? (
+              <Spinner className="mr-1.5 h-4 w-4" />
+            ) : (
+              <IconDownload className="mr-1.5 h-4 w-4" />
+            )}
+            {isExporting ? "Exporting…" : "Export CSV"}
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handlePrintLedger}
+            disabled={isPrinting || isLoading || totalCount === 0}
+          >
+            {isPrinting ? (
+              <Spinner className="mr-1.5 h-4 w-4" />
+            ) : (
+              <IconPrinter className="mr-1.5 h-4 w-4" />
+            )}
+            {isPrinting ? "Preparing…" : "Print Ledger"}
+          </Button>
+          <Button size="sm" onClick={() => setIsPaymentDialogOpen(true)}>
+            <IconPlus className="mr-1.5 h-4 w-4" />
+            Record payment
+          </Button>
+        </div>
       </header>
 
       <LedgersToolbar
@@ -316,6 +465,26 @@ export function Ledgers() {
           )}
         </div>
       </div>
+
+      {/* Record payment dialog */}
+      <Dialog open={isPaymentDialogOpen} onOpenChange={setIsPaymentDialogOpen}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Record payment</DialogTitle>
+            <DialogDescription>
+              Select a customer and record a payment received.
+            </DialogDescription>
+          </DialogHeader>
+          <PaymentForm
+            key={isPaymentDialogOpen ? `open-${customerId}` : "closed"}
+            showCustomerSelector
+            defaultCustomerId={customerId}
+            onSubmit={handleRecordPayment}
+            onCancel={() => setIsPaymentDialogOpen(false)}
+            isSubmitting={recordPayment.isPending}
+          />
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
