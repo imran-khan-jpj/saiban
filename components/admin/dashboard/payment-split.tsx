@@ -1,6 +1,13 @@
 "use client";
 
+import { IconInfoCircle } from "@tabler/icons-react";
 import { Spinner } from "@/components/ui/spinner";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { useDashboardMetrics } from "@/app/api/dashboard/use-dashboard-metrics";
 import { formatCurrency, parseCurrency } from "@/lib/utils";
 
@@ -16,11 +23,32 @@ export function PaymentSplit() {
   return (
     <section className="rounded-xl border bg-card">
       <header className="border-b px-5 py-4">
-        <h2 className="text-base font-semibold tracking-tight text-foreground">
-          Payments
-        </h2>
+        <div className="flex items-center gap-1.5">
+          <h2 className="text-base font-semibold tracking-tight text-foreground">
+            Payments
+          </h2>
+          <TooltipProvider delayDuration={150}>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button
+                  type="button"
+                  aria-label="How Payments compares to Total revenue"
+                  className="inline-flex items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <IconInfoCircle className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </TooltipTrigger>
+              <TooltipContent className="max-w-xs leading-relaxed">
+                Received and Pending reflect customer ledger totals—including
+                opening balances, balance adjustments, and historical
+                receivables—so their sum can differ from order-only Total
+                revenue.
+              </TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
+        </div>
         <p className="mt-0.5 text-xs text-muted-foreground">
-          Received vs pending across all customers
+          Customer ledger totals (includes opening balances &amp; adjustments)
         </p>
       </header>
       <div className="space-y-5 px-5 py-5">
