@@ -9,10 +9,10 @@ export interface TopProductRow {
   name: string;
   unitsSold: number;
   revenue: ApiCurrencyAmount;
-  cost: ApiCurrencyAmount;
-  profit: ApiCurrencyAmount;
+  cost?: ApiCurrencyAmount | null;
+  profit?: ApiCurrencyAmount | null;
   /** Gross margin percentage (0–100). */
-  margin: ApiCurrencyAmount;
+  margin?: ApiCurrencyAmount | null;
 }
 
 export interface DashboardTopProductsResponse {
@@ -23,6 +23,7 @@ export interface DashboardTopProductsResponse {
 export const useDashboardTopProducts = (
   metric: TopProductsMetric = "profit",
   limit: number = 5,
+  options?: { enabled?: boolean },
 ) => {
   return useQuery({
     queryKey: ["dashboard-top-products", metric, limit],
@@ -32,6 +33,7 @@ export const useDashboardTopProducts = (
           metric,
         )}&limit=${limit}`,
       }),
+    enabled: options?.enabled ?? true,
     retry: false,
   });
 };
