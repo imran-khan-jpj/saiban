@@ -9,6 +9,7 @@ import { ADMIN_ROUTES } from "@/lib/admin-routes";
 import { getExpiryStatus } from "@/lib/expiry";
 import {
   formatCurrency,
+  formatCurrencyWhole,
   parseCurrency,
 } from "@/lib/utils";
 
@@ -113,17 +114,19 @@ export function Dashboard() {
       />
 
       {/* KPI grid */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <KpiCard
           label="Total revenue"
-          value={formatCurrency(m?.totalRevenue ?? 0)}
+          value={formatCurrencyWhole(m?.totalRevenue ?? 0)}
+          tooltip={formatCurrency(m?.totalRevenue ?? 0)}
           hint={`from ${m?.totalOrders ?? 0} orders`}
           isLoading={metricsLoading}
           href={ADMIN_ROUTES.ledgers}
         />
         <KpiCard
           label="Pending payments"
-          value={formatCurrency(m?.pendingPayments ?? 0)}
+          value={formatCurrencyWhole(m?.pendingPayments ?? 0)}
+          tooltip={formatCurrency(m?.pendingPayments ?? 0)}
           hint="across all customers"
           isLoading={metricsLoading}
           emphasis={parseCurrency(m?.pendingPayments) > 0 ? "warn" : "default"}
