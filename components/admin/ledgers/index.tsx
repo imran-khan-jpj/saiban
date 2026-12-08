@@ -81,7 +81,7 @@ export function Ledgers() {
       {
         accessorKey: "customerId",
         header: "Customer",
-        size: 380,
+        size: 260,
         cell: ({ row }) => {
           const c = row.original.customerId;
           if (typeof c === "string") {
@@ -130,7 +130,7 @@ export function Ledgers() {
       {
         accessorKey: "sourceType",
         header: "Source",
-        size: 240,
+        size: 220,
         cell: ({ row }) => {
           const Icon = SOURCE_ICONS[row.original.sourceType] ?? IconReceipt;
           const label =
@@ -159,7 +159,7 @@ export function Ledgers() {
       {
         accessorKey: "createdAt",
         header: "Date",
-        size: 130,
+        size: 110,
         cell: ({ row }) => (
           <div className="text-xs text-muted-foreground tabular-nums">
             {formatDate(row.original.createdAt)}
@@ -169,7 +169,7 @@ export function Ledgers() {
       {
         accessorKey: "entryType",
         header: "Type",
-        size: 110,
+        size: 100,
         cell: ({ row }) => {
           const isDebit = row.original.entryType === "debit";
           return (
@@ -193,14 +193,14 @@ export function Ledgers() {
       },
       {
         accessorKey: "amount",
-        header: () => <div className="text-right pr-6">Amount</div>,
-        size: 200,
+        header: () => <div className="text-right">Amount</div>,
+        size: 145,
         cell: ({ row }) => {
           const isDebit = row.original.entryType === "debit";
           return (
             <div
               className={cn(
-                "text-right pr-6 text-sm font-semibold tabular-nums tracking-tight",
+                "text-right text-sm font-semibold tabular-nums tracking-tight",
                 isDebit
                   ? "text-red-700 dark:text-red-400"
                   : "text-emerald-700 dark:text-emerald-400",
