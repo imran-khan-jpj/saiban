@@ -13,7 +13,7 @@ const ACTIONS = [
   {
     label: "Create order",
     description: "Bill a customer",
-    href: "/admin/orders",
+    href: "/admin/orders/new",
     icon: IconShoppingCart,
   },
   {

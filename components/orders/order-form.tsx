@@ -7,7 +7,6 @@ import * as z from "zod";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { Spinner } from "@/components/ui/spinner";
 import {
   Command,
@@ -23,36 +22,52 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import {
   IconPlus,
-  IconTrash,
+  IconX,
   IconCheck,
   IconSelector,
+  IconInfoCircle,
 } from "@tabler/icons-react";
-import { useGetAllCustomers } from "@/app/api/customers/use-get-all";
+import {
+  useGetAllCustomers,
+  type Customer,
+} from "@/app/api/customers/use-get-all";
 import { useGetAllProducts, type Product } from "@/app/api/products/use-get-all";
 import { ExpiryBadge } from "@/components/admin/products/expiry-badge";
+import { calculateOrderSummary } from "@/lib/order-summary";
 import {
+  canSubmitOrderForm,
+  syncAdjustedPriceFromDiscount,
+  syncDiscountFromAdjustedPrice,
+  validateOrderItemRow,
+} from "@/lib/order-form-utils";
+import {
+  cn,
   formatCurrency,
   formatPercent,
   getMarginPercent,
   parseCurrency,
+  roundCurrency,
 } from "@/lib/utils";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 
-// Form validation schema
 const orderFormSchema = z.object({
   customer: z.string().min(1, "Customer is required"),
   note: z.string().optional(),
   items: z
     .array(
       z.object({
-        product: z.string().min(1, "Product is required"),
-        quantity: z.number().min(1, "Quantity must be at least 1"),
-        price: z.number().min(0, "Price must be at least 0"),
+        product: z.string(),
+        quantity: z.number(),
+        price: z.number().min(0),
         cost: z.number().min(0).optional(),
-        discountedPrice: z
-          .number()
-          .min(0, "Discounted price must be at least 0"),
+        discountedPrice: z.number().min(0),
         discountPercentage: z.number().min(0).max(100),
       }),
     )
@@ -61,7 +76,7 @@ const orderFormSchema = z.object({
 
 type OrderFormValues = z.infer<typeof orderFormSchema>;
 
-const emptyOrderItem = {
+const emptyOrderItem: OrderFormValues["items"][number] = {
   product: "",
   quantity: 1,
   price: 0,
@@ -93,7 +108,6 @@ export function OrderForm({
     register,
     handleSubmit,
     formState: { errors },
-    reset,
     setValue,
     watch,
     control,
@@ -111,7 +125,8 @@ export function OrderForm({
     name: "items",
   });
 
-  const itemRowRefs = React.useRef<(HTMLDivElement | null)[]>([]);
+  const itemRowRefs = React.useRef<(HTMLTableRowElement | null)[]>([]);
+  const productTriggerRefs = React.useRef<(HTMLButtonElement | null)[]>([]);
   const pendingScrollToIndex = React.useRef<number | null>(null);
   const pendingOpenProductIndex = React.useRef<number | null>(null);
 
@@ -119,66 +134,93 @@ export function OrderForm({
   const selectedCustomer = watch("customer");
   const [searchCustomer, setSearchCustomer] = React.useState("");
   const [searchProduct, setSearchProduct] = React.useState("");
-  const debouncedSearchCustomer = useDebouncedValue(searchCustomer, 400);
-  const debouncedSearchProduct = useDebouncedValue(searchProduct, 400);
+  const debouncedSearchCustomer = useDebouncedValue(searchCustomer, 300);
+  const debouncedSearchProduct = useDebouncedValue(searchProduct, 300);
   const [customerOpen, setCustomerOpen] = React.useState(false);
   const [productOpenStates, setProductOpenStates] = React.useState<
     Record<number, boolean>
   >({});
 
-  const [productStockLimits, setProductStockLimits] = React.useState<
-    Record<number, number>
-  >({});
-  // Store selected products to persist them in dropdown
+  const [selectedCustomerObj, setSelectedCustomerObj] =
+    React.useState<Customer | null>(null);
   const [selectedProducts, setSelectedProducts] = React.useState<Product[]>([]);
 
-  // Fetch customers and products
   const { data: customersData } = useGetAllCustomers(
     1,
-    10,
+    25,
     debouncedSearchCustomer,
   );
+  const { data: productsData, isLoading: isLoadingProducts } =
+    useGetAllProducts(1, 50, debouncedSearchProduct);
 
-  const { data: productsData, isLoading } = useGetAllProducts(
-    1,
-    10,
-    debouncedSearchProduct,
+  const customers = React.useMemo(
+    () => customersData?.data || [],
+    [customersData],
   );
 
-  const customers = customersData?.data || [];
-  // Merge API products and selectedProducts, deduplicated by _id
   const apiProducts = React.useMemo<Product[]>(
     () => productsData?.data || [],
     [productsData],
   );
+
   const products = React.useMemo(() => {
     const all = [...apiProducts, ...selectedProducts];
-    const seen = new Set();
+    const seen = new Set<string>();
     return all.filter((p) => {
-      if (!p || !p._id) return false;
-      if (seen.has(p._id)) return false;
+      if (!p || !p._id || seen.has(p._id)) return false;
       seen.add(p._id);
       return true;
     });
   }, [apiProducts, selectedProducts]);
 
-  // Compute total inline on every render. `watch("items")` reliably triggers
-  // re-renders on nested field changes but does not always produce a new
-  // array reference, which would let a `useMemo([items])` skip recomputation
-  // and ship a stale total to the UI. A bare reduce over a handful of items
-  // is cheap and matches how per-row line totals are already computed.
-  const totalAmount = items.reduce((sum, item) => {
-    const itemTotal = (item.quantity || 0) * (item.price || 0);
-    const discount = itemTotal * ((item.discountPercentage || 0) / 100);
-    return sum + itemTotal - discount;
-  }, 0);
+  const productsById = React.useMemo(() => {
+    const map = new Map<string, Product>();
+    for (const p of products) {
+      map.set(p._id, p);
+    }
+    return map;
+  }, [products]);
 
-  const totalCost = items.reduce(
-    (sum, item) => sum + (item.quantity || 0) * (item.cost || 0),
+  const stockLimits = React.useMemo(() => {
+    const limits: Record<number, number | undefined> = {};
+    items.forEach((item, idx) => {
+      if (item.product) {
+        limits[idx] = productsById.get(item.product)?.quantityInStock;
+      }
+    });
+    return limits;
+  }, [items, productsById]);
+
+  const validItems = items.filter((item) => Boolean(item.product));
+
+  const summary = calculateOrderSummary({
+    items: validItems.map((item) => ({
+      quantity: Number.isFinite(item.quantity) ? item.quantity : 0,
+      unitPrice: item.price || 0,
+      discountPercentage: Number.isFinite(item.discountPercentage)
+        ? item.discountPercentage
+        : 0,
+    })),
+  });
+
+  const totalUnits = validItems.reduce(
+    (sum, item) => sum + (Number.isFinite(item.quantity) ? item.quantity : 0),
     0,
   );
-  const totalProfit = totalAmount - totalCost;
-  const hasCostData = items.some((item) => (item.cost || 0) > 0);
+  const totalCost = validItems.reduce(
+    (sum, item) =>
+      sum +
+      (Number.isFinite(item.quantity) ? item.quantity : 0) * (item.cost || 0),
+    0,
+  );
+  const totalProfit = roundCurrency(summary.grandTotal - totalCost);
+  const hasCostData = validItems.some((item) => (item.cost || 0) > 0);
+
+  const canSubmit = canSubmitOrderForm({
+    customerId: selectedCustomer,
+    items,
+    stockLimits,
+  });
 
   const handleAddItem = React.useCallback(
     (options?: { openProductPicker?: boolean }) => {
@@ -206,6 +248,8 @@ export function OrderForm({
         row.scrollIntoView({ behavior: "smooth", block: "nearest" });
       }
       if (openProductIndex !== null) {
+        productTriggerRefs.current[openProductIndex]?.focus();
+        setSearchProduct("");
         setProductOpenStates((prev) => ({
           ...prev,
           [openProductIndex]: true,
@@ -214,81 +258,49 @@ export function OrderForm({
     });
   }, [fields.length]);
 
-  // Update price when product is selected
   const handleProductChange = (index: number, productId: string) => {
-    const product = products.find((p) => p._id === productId);
-    if (product) {
-      // Add to selectedProducts if not already present
-      setSelectedProducts((prev) => {
-        if (prev.find((p) => p._id === productId)) return prev;
-        return [...prev, product];
-      });
-      setValue(`items.${index}.product`, productId, {
-        shouldTouch: true,
-        shouldDirty: true,
-        shouldValidate: true,
-      });
-      // Currency fields arrive from the API as 2-decimal strings; coerce to
-      // numbers so the react-hook-form `z.number()` fields validate correctly.
-      const unitPrice = parseCurrency(product.unitPrice);
-      setValue(`items.${index}.price`, unitPrice, {
-        shouldTouch: true,
-        shouldDirty: true,
-        shouldValidate: true,
-      });
-      setValue(`items.${index}.cost`, parseCurrency(product.purchasePrice), {
-        shouldTouch: true,
-        shouldDirty: true,
-        shouldValidate: true,
-      });
-      setValue(`items.${index}.discountedPrice`, unitPrice, {
-        shouldTouch: true,
-        shouldDirty: true,
-        shouldValidate: true,
-      });
-      // Store stock limit for this item
-      setProductStockLimits((prev) => ({
-        ...prev,
-        [index]: product.quantityInStock,
-      }));
-      // Reset quantity to 1 if it exceeds available stock
-      if (items[index]?.quantity > product.quantityInStock) {
-        setValue(
-          `items.${index}.quantity`,
-          Math.min(1, product.quantityInStock),
-          {
-            shouldTouch: true,
-            shouldDirty: true,
-            shouldValidate: true,
-          },
-        );
-      }
-    }
-  };
+    const product = productsById.get(productId);
+    if (!product) return;
 
-  // Calculate discount percentage from discounted price
-  const handleDiscountedPriceChange = (
-    index: number,
-    discountedPrice: number,
-  ) => {
-    const price = items[index]?.price || 0;
+    setSelectedProducts((prev) => {
+      if (prev.some((p) => p._id === productId)) return prev;
+      return [...prev, product];
+    });
 
-    // If discounted price is empty/NaN/0, reset discount to 0
-    if (!discountedPrice || isNaN(discountedPrice)) {
-      setValue(`items.${index}.discountPercentage`, 0, {
-        shouldTouch: true,
-        shouldDirty: true,
-        shouldValidate: true,
-      });
-      return;
-    }
+    const unitPrice = parseCurrency(product.unitPrice);
+    const unitCost = parseCurrency(product.purchasePrice);
+    const currentDiscount = items[index]?.discountPercentage || 0;
+    const adjustedPrice = syncAdjustedPriceFromDiscount(
+      unitPrice,
+      currentDiscount,
+    );
 
-    if (price > 0) {
-      const discountPercentage = ((price - discountedPrice) / price) * 100;
-      const roundedPercentage = Math.round(discountPercentage * 100) / 100;
+    setValue(`items.${index}.product`, productId, {
+      shouldTouch: true,
+      shouldDirty: true,
+      shouldValidate: true,
+    });
+    setValue(`items.${index}.price`, unitPrice, {
+      shouldTouch: true,
+      shouldDirty: true,
+      shouldValidate: true,
+    });
+    setValue(`items.${index}.cost`, unitCost, {
+      shouldTouch: true,
+      shouldDirty: true,
+      shouldValidate: true,
+    });
+    setValue(`items.${index}.discountedPrice`, adjustedPrice, {
+      shouldTouch: true,
+      shouldDirty: true,
+      shouldValidate: true,
+    });
+
+    const currentQty = items[index]?.quantity || 1;
+    if (currentQty > product.quantityInStock && product.quantityInStock > 0) {
       setValue(
-        `items.${index}.discountPercentage`,
-        Math.max(0, Math.min(100, roundedPercentage)),
+        `items.${index}.quantity`,
+        Math.min(1, product.quantityInStock),
         {
           shouldTouch: true,
           shouldDirty: true,
@@ -298,434 +310,683 @@ export function OrderForm({
     }
   };
 
-  // Calculate discounted price from discount percentage
-  const handleDiscountPercentageChange = (
-    index: number,
-    discountPercentage: number,
-  ) => {
-    const price = items[index]?.price || 0;
-    const discountedPrice = price * (1 - discountPercentage / 100);
-    const roundedDiscountedPrice = Math.round(discountedPrice * 100) / 100;
-    setValue(`items.${index}.discountedPrice`, roundedDiscountedPrice, {
+  const handleAdjustedPriceChange = (index: number, rawValue: string) => {
+    const unitPrice = items[index]?.price || 0;
+    const parsed = rawValue === "" ? Number.NaN : parseFloat(rawValue);
+    const nextPct = syncDiscountFromAdjustedPrice(unitPrice, parsed);
+    setValue(`items.${index}.discountPercentage`, nextPct, {
       shouldTouch: true,
       shouldDirty: true,
       shouldValidate: true,
     });
   };
 
-  const handleFormSubmit = (data: OrderFormValues) => {
-    // Transform data to match API payload structure
-    const payload = {
-      customerId: data.customer,
-      items: data.items.map((item) => ({
-        productId: item.product,
-        quantity: item.quantity,
-        discountPercentage: item.discountPercentage,
-      })),
-      note: data.note || "",
-    };
-    onSubmit(payload);
-    reset();
+  const handleDiscountPercentageChange = (index: number, rawValue: string) => {
+    const unitPrice = items[index]?.price || 0;
+    const parsed = rawValue === "" ? 0 : parseFloat(rawValue);
+    const nextAdjusted = syncAdjustedPriceFromDiscount(unitPrice, parsed);
+    setValue(`items.${index}.discountedPrice`, nextAdjusted, {
+      shouldTouch: true,
+      shouldDirty: true,
+      shouldValidate: true,
+    });
   };
 
+  const handleRemoveOrClearRow = (index: number) => {
+    if (fields.length > 1) {
+      remove(index);
+      return;
+    }
+    setValue(`items.0`, emptyOrderItem, {
+      shouldTouch: false,
+      shouldDirty: false,
+      shouldValidate: false,
+    });
+  };
+
+  const handleFormSubmit = React.useCallback(
+    (data: OrderFormValues) => {
+      if (
+        !canSubmitOrderForm({
+          customerId: data.customer,
+          items: data.items,
+          stockLimits,
+        })
+      ) {
+        return;
+      }
+
+      const payload = {
+        customerId: data.customer,
+        items: data.items
+          .filter((item) => Boolean(item.product) && item.quantity > 0)
+          .map((item) => ({
+            productId: item.product,
+            quantity: item.quantity,
+            discountPercentage: item.discountPercentage,
+          })),
+        note: data.note || "",
+      };
+      onSubmit(payload);
+    },
+    [onSubmit, stockLimits],
+  );
+
+  const handleFormKeyDown = (e: React.KeyboardEvent<HTMLFormElement>) => {
+    if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+      e.preventDefault();
+      if (canSubmit && !isSubmitting) {
+        handleSubmit(handleFormSubmit)();
+      }
+    }
+  };
+
+  const activeCustomerLabel = selectedCustomerObj
+    ? `${selectedCustomerObj.firstName} ${selectedCustomerObj.lastName}`
+    : selectedCustomer
+      ? (() => {
+          const found = customers.find((c) => c._id === selectedCustomer);
+          return found
+            ? `${found.firstName} ${found.lastName}`
+            : "Select customer";
+        })()
+      : "Select customer";
+
   return (
-    <form onSubmit={handleSubmit(handleFormSubmit)} className="space-y-6">
-      <div className="space-y-2">
-        <Label htmlFor="customer">Customer</Label>
-        <Popover open={customerOpen} onOpenChange={setCustomerOpen}>
-          <PopoverTrigger asChild>
-            <Button
-              variant="outline"
-              role="combobox"
-              aria-expanded={customerOpen}
-              className={`w-full justify-between ${errors.customer ? "border-red-500" : ""}`}
-            >
-              {selectedCustomer
-                ? customers.find((c) => c._id === selectedCustomer)
-                  ? `${customers.find((c) => c._id === selectedCustomer)?.firstName} ${customers.find((c) => c._id === selectedCustomer)?.lastName}`
-                  : "Select customer"
-                : "Select customer"}
-              <IconSelector className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent className="w-full p-0" align="start">
-            <Command>
-              <CommandInput
-                placeholder="Search customer..."
-                value={searchCustomer}
-                onValueChange={setSearchCustomer}
-              />
-              <CommandList>
-                <CommandEmpty>No customer found.</CommandEmpty>
-                <CommandGroup>
-                  {customers.map((customer) => (
-                    <CommandItem
-                      key={customer._id}
-                      value={`${customer.firstName} ${customer.lastName} ${customer.email}`}
-                      onSelect={() => {
-                        setValue("customer", customer._id);
-                        setCustomerOpen(false);
-                      }}
+    <TooltipProvider delayDuration={200}>
+      <form
+        onSubmit={handleSubmit(handleFormSubmit)}
+        onKeyDown={handleFormKeyDown}
+        className="flex h-full flex-col overflow-hidden"
+      >
+        {/* Scrollable Workspace */}
+        <div className="flex-1 overflow-y-auto px-4 py-5 sm:px-6">
+          <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-5">
+            {/* Customer & Note Header Card */}
+            <div className="grid gap-4 rounded-xl border bg-card p-4 md:grid-cols-12">
+              <div className="space-y-1.5 md:col-span-5">
+                <Label htmlFor="customer-select">
+                  Customer <span className="text-destructive">*</span>
+                </Label>
+                <Popover open={customerOpen} onOpenChange={setCustomerOpen}>
+                  <PopoverTrigger asChild>
+                    <Button
+                      id="customer-select"
+                      type="button"
+                      variant="outline"
+                      role="combobox"
+                      aria-expanded={customerOpen}
+                      className={cn(
+                        "h-9 w-full justify-between font-normal",
+                        !selectedCustomer && "text-muted-foreground",
+                        errors.customer && "border-destructive",
+                      )}
                     >
-                      <IconCheck
-                        className={`mr-2 h-4 w-4 ${
-                          selectedCustomer === customer._id
-                            ? "opacity-100"
-                            : "opacity-0"
-                        }`}
+                      <span className="truncate">{activeCustomerLabel}</span>
+                      <IconSelector className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-[340px] p-0" align="start">
+                    <Command>
+                      <CommandInput
+                        placeholder="Search customer by name or email..."
+                        value={searchCustomer}
+                        onValueChange={setSearchCustomer}
                       />
-                      {customer.firstName} {customer.lastName}
-                    </CommandItem>
-                  ))}
-                </CommandGroup>
-              </CommandList>
-            </Command>
-          </PopoverContent>
-        </Popover>
-        {errors.customer && (
-          <p className="text-sm text-red-500">{errors.customer.message}</p>
-        )}
-      </div>
-
-      <div className="space-y-2">
-        <Label htmlFor="note">Note (Optional)</Label>
-        <Textarea
-          id="note"
-          placeholder="Add any special instructions..."
-          rows={3}
-          {...register("note")}
-        />
-      </div>
-
-      <div className="space-y-4">
-        <div className="flex items-center justify-between">
-          <Label>Order Items</Label>
-          <span className="text-sm text-muted-foreground tabular-nums">
-            {fields.length} {fields.length === 1 ? "item" : "items"}
-          </span>
-        </div>
-
-        {fields.map((field, index) => (
-          <div
-            key={field.id}
-            ref={(el) => {
-              itemRowRefs.current[index] = el;
-            }}
-            className="grid grid-cols-14 gap-2 items-start p-4 border rounded-lg"
-          >
-            <div className="col-span-4 space-y-2">
-              <Label htmlFor={`items.${index}.product`}>Product</Label>
-              <Popover
-                open={productOpenStates[index] || false}
-                onOpenChange={(open) =>
-                  setProductOpenStates((prev) => ({ ...prev, [index]: open }))
-                }
-              >
-                <PopoverTrigger asChild>
-                  <Button
-                    variant="outline"
-                    role="combobox"
-                    aria-expanded={productOpenStates[index] || false}
-                    className={`w-full justify-between ${
-                      errors.items?.[index]?.product ? "border-red-500" : ""
-                    }`}
-                  >
-                    {items[index]?.product
-                      ? products.find((p) => p._id === items[index]?.product)
-                          ?.name || "Select product"
-                      : "Select product"}
-                    <IconSelector className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-full p-0" align="start">
-                  <Command>
-                    <CommandInput
-                      placeholder="Search product..."
-                      value={searchProduct}
-                      onValueChange={setSearchProduct}
-                    />
-                    <CommandList>
-                      <CommandEmpty>
-                        {isLoading ? "Loading..." : "No product found."}
-                      </CommandEmpty>
-                      <CommandGroup>
-                        {products
-                          .filter((product) => {
-                            // Filter out products already selected in other items
-                            const selectedProducts = items
-                              .map((item, i) =>
-                                i !== index ? item.product : null,
-                              )
-                              .filter(Boolean);
-                            return !selectedProducts.includes(product._id);
-                          })
-                          .map((product) => (
+                      <CommandList>
+                        <CommandEmpty>No customer found.</CommandEmpty>
+                        <CommandGroup>
+                          {customers.map((customer) => (
                             <CommandItem
-                              key={product._id}
-                              value={`${product.name} ${product.unitPrice}`}
+                              key={customer._id}
+                              value={`${customer.firstName} ${customer.lastName} ${customer.email}`}
                               onSelect={() => {
-                                handleProductChange(index, product._id);
-                                setProductOpenStates((prev) => ({
-                                  ...prev,
-                                  [index]: false,
-                                }));
+                                setValue("customer", customer._id, {
+                                  shouldValidate: true,
+                                  shouldDirty: true,
+                                });
+                                setSelectedCustomerObj(customer);
+                                setCustomerOpen(false);
                               }}
-                              disabled={product.quantityInStock === 0}
                             >
                               <IconCheck
-                                className={`mr-2 h-4 w-4 ${
-                                  items[index]?.product === product._id
+                                className={cn(
+                                  "mr-2 h-4 w-4 shrink-0",
+                                  selectedCustomer === customer._id
                                     ? "opacity-100"
-                                    : "opacity-0"
-                                }`}
+                                    : "opacity-0",
+                                )}
                               />
-                              <div className="flex-1 min-w-0">
-                                <div className="flex items-center justify-between gap-2">
-                                  <span className="truncate">
-                                    {product.name} -{" "}
-                                    {formatCurrency(product.unitPrice)}
-                                  </span>
-                                  <ExpiryBadge
-                                    expiry={product.expiry}
-                                    compact
-                                    className="shrink-0"
-                                  />
-                                </div>
-                                <div className="text-xs text-muted-foreground">
-                                  Stock: {product.quantityInStock}{" "}
-                                  {product.quantityInStock === 0
-                                    ? "(Out of stock)"
-                                    : ""}
-                                </div>
+                              <div className="min-w-0 flex-1">
+                                <p className="truncate text-sm font-medium">
+                                  {customer.firstName} {customer.lastName}
+                                </p>
+                                {customer.email && (
+                                  <p className="truncate text-xs text-muted-foreground">
+                                    {customer.email}
+                                  </p>
+                                )}
                               </div>
                             </CommandItem>
                           ))}
-                      </CommandGroup>
-                    </CommandList>
-                  </Command>
-                </PopoverContent>
-              </Popover>
-              {items[index]?.product && (() => {
-                const selectedProduct = products.find(
-                  (p) => p._id === items[index]?.product,
-                );
-                if (!selectedProduct?.expiry) return null;
-                return (
-                  <ExpiryBadge
-                    expiry={selectedProduct.expiry}
-                    compact
-                    className="mt-1"
-                  />
-                );
-              })()}
-              {errors.items?.[index]?.product && (
-                <p className="text-sm text-red-500">
-                  {errors.items[index]?.product?.message}
-                </p>
-              )}
-            </div>
-
-            <div className="col-span-2 space-y-2">
-              <Label htmlFor={`items.${index}.quantity`}>Quantity</Label>
-              <Input
-                id={`items.${index}.quantity`}
-                type="number"
-                placeholder="1"
-                min="1"
-                max={productStockLimits[index] || undefined}
-                error={!!errors.items?.[index]?.quantity}
-                errorMessage={errors.items?.[index]?.quantity?.message}
-                {...register(`items.${index}.quantity`, {
-                  valueAsNumber: true,
-                })}
-              />
-              {items[index]?.product &&
-                productStockLimits[index] !== undefined && (
-                  <p className="text-xs text-muted-foreground">
-                    Max: {productStockLimits[index]} in stock
-                    {items[index]?.quantity > productStockLimits[index] && (
-                      <span className="text-destructive block">
-                        Exceeds available stock!
-                      </span>
-                    )}
+                        </CommandGroup>
+                      </CommandList>
+                    </Command>
+                  </PopoverContent>
+                </Popover>
+                {errors.customer && (
+                  <p className="text-xs text-destructive">
+                    {errors.customer.message}
                   </p>
                 )}
-            </div>
-
-            <div className="col-span-2 space-y-2">
-              <Label htmlFor={`items.${index}.price`}>Price</Label>
-              <Input
-                id={`items.${index}.price`}
-                type="number"
-                placeholder="0"
-                min="0"
-                disabled
-                error={!!errors.items?.[index]?.price}
-                errorMessage={errors.items?.[index]?.price?.message}
-                {...register(`items.${index}.price`, {
-                  valueAsNumber: true,
-                })}
-              />
-            </div>
-
-            <div className="col-span-2 space-y-2">
-              <Label htmlFor={`items.${index}.discountedPrice`}>
-                Adjusted Price
-              </Label>
-              <Input
-                id={`items.${index}.discountedPrice`}
-                type="number"
-                placeholder="0"
-                min="0"
-                max={items[index]?.price || undefined}
-                step="0.01"
-                error={!!errors.items?.[index]?.discountedPrice}
-                errorMessage={errors.items?.[index]?.discountedPrice?.message}
-                {...register(`items.${index}.discountedPrice`, {
-                  valueAsNumber: true,
-                  onChange: (e) =>
-                    handleDiscountedPriceChange(
-                      index,
-                      parseFloat(e.target.value) || 0,
-                    ),
-                })}
-              />
-            </div>
-
-            <div className="col-span-2 space-y-2">
-              <Label htmlFor={`items.${index}.discountPercentage`}>
-                Discount %
-              </Label>
-              <Input
-                id={`items.${index}.discountPercentage`}
-                type="number"
-                placeholder="0"
-                min="0"
-                max="100"
-                step="0.01"
-                error={!!errors.items?.[index]?.discountPercentage}
-                errorMessage={
-                  errors.items?.[index]?.discountPercentage?.message
-                }
-                {...register(`items.${index}.discountPercentage`, {
-                  valueAsNumber: true,
-                  onChange: (e) =>
-                    handleDiscountPercentageChange(
-                      index,
-                      parseFloat(e.target.value) || 0,
-                    ),
-                })}
-              />
-            </div>
-
-            <div className="col-span-2 flex items-center justify-between pt-7">
-              <div>
-                <div className="text-sm font-medium">
-                  PKR{" "}
-                  {(
-                    (items[index]?.quantity || 0) *
-                    (items[index]?.price || 0) *
-                    (1 - (items[index]?.discountPercentage || 0) / 100)
-                  ).toFixed(2)}
-                </div>
-                {(items[index]?.cost || 0) > 0 &&
-                  (() => {
-                    const lineRevenue =
-                      (items[index]?.quantity || 0) *
-                      (items[index]?.price || 0) *
-                      (1 - (items[index]?.discountPercentage || 0) / 100);
-                    const lineCost =
-                      (items[index]?.quantity || 0) * (items[index]?.cost || 0);
-                    const lineProfit = lineRevenue - lineCost;
-                    return (
-                      <div
-                        className={`mt-0.5 text-xs tabular-nums ${
-                          lineProfit < 0
-                            ? "text-red-600 dark:text-red-500"
-                            : "text-muted-foreground"
-                        }`}
-                      >
-                        +{lineProfit.toFixed(0)} profit
-                      </div>
-                    );
-                  })()}
               </div>
-              {fields.length > 1 && (
+
+              <div className="space-y-1.5 md:col-span-7">
+                <Label htmlFor="note">Order Note (Optional)</Label>
+                <Input
+                  id="note"
+                  placeholder="Delivery instructions, batch notes, or payment terms..."
+                  className="h-9"
+                  {...register("note")}
+                />
+              </div>
+            </div>
+
+            {/* Spreadsheet Line-Item Table */}
+            <div className="overflow-hidden rounded-xl border bg-card">
+              <div className="flex items-center justify-between border-b bg-muted/30 px-4 py-2.5">
+                <div className="flex items-center gap-2">
+                  <h2 className="text-sm font-semibold">Line Items</h2>
+                  <span className="rounded-md bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground tabular-nums">
+                    {fields.length} {fields.length === 1 ? "row" : "rows"}
+                  </span>
+                </div>
+                <p className="hidden text-xs text-muted-foreground sm:block">
+                  Press <kbd className="rounded border bg-muted px-1 py-0.5 text-[10px]">Enter</kbd> or{" "}
+                  <kbd className="rounded border bg-muted px-1 py-0.5 text-[10px]">Tab</kbd> on the last cell to add a row
+                </p>
+              </div>
+
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse text-sm">
+                  <thead>
+                    <tr className="border-b bg-muted/20 text-left text-xs font-medium text-muted-foreground">
+                      <th className="w-10 px-2 py-2 text-center">#</th>
+                      <th className="min-w-[260px] px-2 py-2">Product</th>
+                      <th className="w-24 px-2 py-2">Qty</th>
+                      <th className="w-28 px-2 py-2 text-right">Unit Price</th>
+                      <th className="w-28 px-2 py-2">
+                        <span className="inline-flex items-center gap-1">
+                          Discount %
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <button
+                                type="button"
+                                tabIndex={-1}
+                                aria-label="Discount percentage and adjusted price relationship"
+                                className="text-muted-foreground hover:text-foreground"
+                              >
+                                <IconInfoCircle className="h-3.5 w-3.5" />
+                              </button>
+                            </TooltipTrigger>
+                            <TooltipContent className="max-w-xs">
+                              Discount % and Adjusted Price stay in sync: editing
+                              either field automatically recalculates the other.
+                            </TooltipContent>
+                          </Tooltip>
+                        </span>
+                      </th>
+                      <th className="w-32 px-2 py-2">
+                        <span className="inline-flex items-center gap-1">
+                          Adjusted Price
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <button
+                                type="button"
+                                tabIndex={-1}
+                                aria-label="Adjusted price and discount percentage relationship"
+                                className="text-muted-foreground hover:text-foreground"
+                              >
+                                <IconInfoCircle className="h-3.5 w-3.5" />
+                              </button>
+                            </TooltipTrigger>
+                            <TooltipContent className="max-w-xs">
+                              Net unit price after discount. Editing Adjusted
+                              Price updates Discount % automatically.
+                            </TooltipContent>
+                          </Tooltip>
+                        </span>
+                      </th>
+                      <th className="w-32 px-2 py-2 text-right">Line Total</th>
+                      <th className="w-11 px-2 py-2 text-center">
+                        <span className="sr-only">Remove</span>
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y">
+                    {fields.map((field, index) => {
+                      const item = items[index] ?? emptyOrderItem;
+                      const selectedProduct = item.product
+                        ? productsById.get(item.product)
+                        : undefined;
+                      const stockLimit = selectedProduct?.quantityInStock;
+                      const rowErrors = validateOrderItemRow(item, stockLimit);
+                      const isLastRow = index === fields.length - 1;
+
+                      const lineTotal = roundCurrency(
+                        (Number.isFinite(item.quantity) ? item.quantity : 0) *
+                          (item.price || 0) *
+                          (1 -
+                            (Number.isFinite(item.discountPercentage)
+                              ? item.discountPercentage
+                              : 0) /
+                              100),
+                      );
+
+                      const otherSelectedIds = new Set(
+                        items
+                          .map((other, i) => (i !== index ? other.product : ""))
+                          .filter(Boolean),
+                      );
+
+                      return (
+                        <tr
+                          key={field.id}
+                          ref={(el) => {
+                            itemRowRefs.current[index] = el;
+                          }}
+                          className="h-10 align-top transition-colors hover:bg-muted/20"
+                        >
+                          {/* # */}
+                          <td className="px-2 py-1 text-center align-middle text-xs font-medium text-muted-foreground tabular-nums">
+                            {index + 1}
+                          </td>
+
+                          {/* Product */}
+                          <td className="px-2 py-1">
+                            <Popover
+                              open={productOpenStates[index] || false}
+                              onOpenChange={(open) => {
+                                if (open) setSearchProduct("");
+                                setProductOpenStates((prev) => ({
+                                  ...prev,
+                                  [index]: open,
+                                }));
+                              }}
+                            >
+                              <PopoverTrigger asChild>
+                                <Button
+                                  ref={(el) => {
+                                    productTriggerRefs.current[index] = el;
+                                  }}
+                                  type="button"
+                                  variant="outline"
+                                  role="combobox"
+                                  aria-expanded={
+                                    productOpenStates[index] || false
+                                  }
+                                  className={cn(
+                                    "h-8 w-full justify-between px-2.5 text-sm font-normal",
+                                    !selectedProduct && "text-muted-foreground",
+                                  )}
+                                >
+                                  <span className="flex min-w-0 items-center gap-1.5">
+                                    <span className="truncate">
+                                      {selectedProduct
+                                        ? selectedProduct.name
+                                        : "Select product..."}
+                                    </span>
+                                    {selectedProduct?.expiry && (
+                                      <ExpiryBadge
+                                        expiry={selectedProduct.expiry}
+                                        compact
+                                        className="shrink-0"
+                                      />
+                                    )}
+                                  </span>
+                                  <IconSelector className="ml-1.5 h-3.5 w-3.5 shrink-0 opacity-50" />
+                                </Button>
+                              </PopoverTrigger>
+                              <PopoverContent
+                                className="w-[380px] p-0"
+                                align="start"
+                              >
+                                <Command>
+                                  <CommandInput
+                                    placeholder="Search product..."
+                                    value={searchProduct}
+                                    onValueChange={setSearchProduct}
+                                  />
+                                  <CommandList>
+                                    <CommandEmpty>
+                                      {isLoadingProducts
+                                        ? "Loading..."
+                                        : "No product found."}
+                                    </CommandEmpty>
+                                    <CommandGroup>
+                                      {products
+                                        .filter(
+                                          (product) =>
+                                            !otherSelectedIds.has(product._id),
+                                        )
+                                        .map((product) => (
+                                          <CommandItem
+                                            key={product._id}
+                                            value={`${product.name} ${product.unitPrice}`}
+                                            onSelect={() => {
+                                              handleProductChange(
+                                                index,
+                                                product._id,
+                                              );
+                                              setProductOpenStates((prev) => ({
+                                                ...prev,
+                                                [index]: false,
+                                              }));
+                                            }}
+                                            disabled={
+                                              product.quantityInStock === 0
+                                            }
+                                          >
+                                            <IconCheck
+                                              className={cn(
+                                                "mr-2 h-4 w-4 shrink-0",
+                                                item.product === product._id
+                                                  ? "opacity-100"
+                                                  : "opacity-0",
+                                              )}
+                                            />
+                                            <div className="min-w-0 flex-1">
+                                              <div className="flex items-center justify-between gap-2">
+                                                <span className="truncate font-medium">
+                                                  {product.name}
+                                                </span>
+                                                <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
+                                                  {formatCurrency(
+                                                    product.unitPrice,
+                                                  )}
+                                                </span>
+                                              </div>
+                                              <div className="mt-0.5 flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                                                <span
+                                                  className={cn(
+                                                    product.quantityInStock ===
+                                                      0 && "text-destructive",
+                                                  )}
+                                                >
+                                                  Stock:{" "}
+                                                  {product.quantityInStock}
+                                                  {product.quantityInStock === 0
+                                                    ? " (Out of stock)"
+                                                    : ""}
+                                                </span>
+                                                <ExpiryBadge
+                                                  expiry={product.expiry}
+                                                  compact
+                                                  className="shrink-0"
+                                                />
+                                              </div>
+                                            </div>
+                                          </CommandItem>
+                                        ))}
+                                    </CommandGroup>
+                                  </CommandList>
+                                </Command>
+                              </PopoverContent>
+                            </Popover>
+                          </td>
+
+                          {/* Qty */}
+                          <td className="px-2 py-1">
+                            <input
+                              id={`items.${index}.quantity`}
+                              type="number"
+                              min={1}
+                              max={stockLimit}
+                              disabled={!item.product}
+                              aria-label={`Row ${index + 1} quantity`}
+                              className={cn(
+                                "flex h-8 w-full rounded-md border bg-transparent px-2 text-right text-sm tabular-nums shadow-xs transition-colors focus-visible:outline-none focus-visible:ring-1 disabled:cursor-not-allowed disabled:opacity-50",
+                                rowErrors.quantity
+                                  ? "border-destructive focus-visible:ring-destructive"
+                                  : "border-input focus-visible:ring-ring",
+                              )}
+                              {...register(`items.${index}.quantity`, {
+                                valueAsNumber: true,
+                              })}
+                            />
+                            {rowErrors.quantity && (
+                              <p className="mt-0.5 text-[11px] leading-tight text-destructive">
+                                {rowErrors.quantity}
+                              </p>
+                            )}
+                          </td>
+
+                          {/* Unit Price */}
+                          <td className="px-2 py-1 text-right align-middle text-sm tabular-nums text-muted-foreground">
+                            {item.product ? formatCurrency(item.price) : "—"}
+                          </td>
+
+                          {/* Discount % */}
+                          <td className="px-2 py-1">
+                            <input
+                              id={`items.${index}.discountPercentage`}
+                              type="number"
+                              min={0}
+                              max={100}
+                              step="0.01"
+                              disabled={!item.product}
+                              aria-label={`Row ${index + 1} discount percentage`}
+                              className={cn(
+                                "flex h-8 w-full rounded-md border bg-transparent px-2 text-right text-sm tabular-nums shadow-xs transition-colors focus-visible:outline-none focus-visible:ring-1 disabled:cursor-not-allowed disabled:opacity-50",
+                                rowErrors.discountPercentage
+                                  ? "border-destructive focus-visible:ring-destructive"
+                                  : "border-input focus-visible:ring-ring",
+                              )}
+                              {...register(
+                                `items.${index}.discountPercentage`,
+                                {
+                                  valueAsNumber: true,
+                                  onChange: (e) =>
+                                    handleDiscountPercentageChange(
+                                      index,
+                                      e.target.value,
+                                    ),
+                                },
+                              )}
+                            />
+                            {rowErrors.discountPercentage && (
+                              <p className="mt-0.5 text-[11px] leading-tight text-destructive">
+                                {rowErrors.discountPercentage}
+                              </p>
+                            )}
+                          </td>
+
+                          {/* Adjusted Price */}
+                          <td className="px-2 py-1">
+                            <input
+                              id={`items.${index}.discountedPrice`}
+                              type="number"
+                              min={0}
+                              max={item.price || undefined}
+                              step="0.01"
+                              disabled={!item.product}
+                              aria-label={`Row ${index + 1} adjusted price`}
+                              onKeyDown={(e) => {
+                                if (
+                                  isLastRow &&
+                                  (e.key === "Enter" ||
+                                    (e.key === "Tab" && !e.shiftKey))
+                                ) {
+                                  e.preventDefault();
+                                  handleAddItem({ openProductPicker: true });
+                                }
+                              }}
+                              className={cn(
+                                "flex h-8 w-full rounded-md border bg-transparent px-2 text-right text-sm tabular-nums shadow-xs transition-colors focus-visible:outline-none focus-visible:ring-1 disabled:cursor-not-allowed disabled:opacity-50",
+                                rowErrors.discountedPrice
+                                  ? "border-destructive focus-visible:ring-destructive"
+                                  : "border-input focus-visible:ring-ring",
+                              )}
+                              {...register(`items.${index}.discountedPrice`, {
+                                valueAsNumber: true,
+                                onChange: (e) =>
+                                  handleAdjustedPriceChange(
+                                    index,
+                                    e.target.value,
+                                  ),
+                              })}
+                            />
+                            {rowErrors.discountedPrice && (
+                              <p className="mt-0.5 text-[11px] leading-tight text-destructive">
+                                {rowErrors.discountedPrice}
+                              </p>
+                            )}
+                          </td>
+
+                          {/* Line Total */}
+                          <td className="px-2 py-1 text-right align-middle font-medium tabular-nums">
+                            {item.product ? formatCurrency(lineTotal) : "—"}
+                          </td>
+
+                          {/* Remove (×) */}
+                          <td className="px-2 py-1 text-center align-middle">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => handleRemoveOrClearRow(index)}
+                              disabled={fields.length === 0}
+                              aria-label={
+                                fields.length > 1
+                                  ? `Remove row ${index + 1}`
+                                  : `Clear row ${index + 1}`
+                              }
+                              title={
+                                fields.length > 1 ? "Remove row" : "Clear row"
+                              }
+                              className="h-7 w-7 text-muted-foreground hover:text-destructive"
+                            >
+                              <IconX className="h-4 w-4" />
+                            </Button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="border-t bg-muted/10 p-2">
                 <Button
                   type="button"
                   variant="ghost"
-                  size="icon"
-                  onClick={() => remove(index)}
-                  className="text-destructive h-8 w-8"
+                  size="sm"
+                  className="h-8 w-full justify-start text-muted-foreground hover:text-foreground"
+                  onClick={() => handleAddItem({ openProductPicker: true })}
                 >
-                  <IconTrash className="h-4 w-4" />
+                  <IconPlus className="mr-1.5 h-4 w-4" />
+                  Add line item
                 </Button>
-              )}
+              </div>
             </div>
           </div>
-        ))}
-
-        {errors.items?.root && (
-          <p className="text-sm text-red-500">{errors.items.root.message}</p>
-        )}
-
-        <Button
-          type="button"
-          variant="outline"
-          className="w-full"
-          onClick={() => handleAddItem({ openProductPicker: true })}
-        >
-          <IconPlus className="mr-2 h-4 w-4" />
-          Add another item
-        </Button>
-      </div>
-
-      <div className="space-y-2 p-4 bg-muted rounded-lg">
-        <div className="flex items-center justify-between">
-          <Label className="text-lg font-semibold">Total Amount</Label>
-          <p className="text-lg font-bold">{formatCurrency(totalAmount)}</p>
         </div>
-        {hasCostData && (
-          <div className="flex items-center justify-between border-t border-border/60 pt-2 text-sm">
-            <span className="text-muted-foreground">
-              Est. cost {formatCurrency(totalCost)} · gross profit
-            </span>
-            <span
-              className={`font-semibold tabular-nums ${
-                totalProfit < 0
-                  ? "text-red-600 dark:text-red-500"
-                  : "text-emerald-600 dark:text-emerald-500"
-              }`}
-            >
-              {formatCurrency(totalProfit)}
-              <span className="ml-1 text-xs font-normal text-muted-foreground">
-                {formatPercent(getMarginPercent(totalAmount, totalCost))}
-              </span>
-            </span>
-          </div>
-        )}
-      </div>
 
-      <div className="flex justify-end gap-2 pt-4">
-        <Button
-          type="button"
-          variant="outline"
-          onClick={onCancel}
-          disabled={isSubmitting}
-        >
-          Cancel
-        </Button>
-        <Button type="submit" disabled={isSubmitting}>
-          {isSubmitting ? (
-            <span className="flex items-center gap-2">
-              <Spinner className="size-4" />
-              Creating...
-            </span>
-          ) : (
-            <span>Create Order</span>
-          )}
-        </Button>
-      </div>
-    </form>
+        {/* Sticky Summary Footer */}
+        <footer className="shrink-0 border-t bg-background/95 px-4 py-3 backdrop-blur supports-[backdrop-filter]:bg-background/80 sm:px-6">
+          <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
+              <div>
+                <span className="text-xs text-muted-foreground">Items</span>
+                <p className="font-semibold tabular-nums">
+                  {validItems.length}{" "}
+                  <span className="text-xs font-normal text-muted-foreground">
+                    ({totalUnits} {totalUnits === 1 ? "unit" : "units"})
+                  </span>
+                </p>
+              </div>
+
+              <div>
+                <span className="text-xs text-muted-foreground">
+                  Gross Subtotal
+                </span>
+                <p className="font-medium tabular-nums">
+                  {formatCurrency(summary.grossSubtotal)}
+                </p>
+              </div>
+
+              <div>
+                <span className="text-xs text-muted-foreground">
+                  Total Discount
+                </span>
+                <p
+                  className={cn(
+                    "font-medium tabular-nums",
+                    summary.discountTotal > 0 && "text-emerald-600 dark:text-emerald-500",
+                  )}
+                >
+                  {summary.discountTotal > 0
+                    ? `-${formatCurrency(summary.discountTotal)}`
+                    : formatCurrency(0)}
+                </p>
+              </div>
+
+              <div>
+                <span className="text-xs text-muted-foreground">
+                  Grand Total
+                </span>
+                <p className="text-base font-bold tabular-nums">
+                  {formatCurrency(summary.grandTotal)}
+                </p>
+              </div>
+
+              {hasCostData && (
+                <div className="hidden lg:block">
+                  <span className="text-xs text-muted-foreground">
+                    Est. Gross Profit
+                  </span>
+                  <p
+                    className={cn(
+                      "font-semibold tabular-nums",
+                      totalProfit < 0
+                        ? "text-destructive"
+                        : "text-emerald-600 dark:text-emerald-500",
+                    )}
+                  >
+                    {formatCurrency(totalProfit)}{" "}
+                    <span className="text-xs font-normal text-muted-foreground">
+                      {formatPercent(
+                        getMarginPercent(summary.grandTotal, totalCost),
+                      )}
+                    </span>
+                  </p>
+                </div>
+              )}
+            </div>
+
+            <div className="flex items-center justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={onCancel}
+                disabled={isSubmitting}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" disabled={!canSubmit || isSubmitting}>
+                {isSubmitting ? (
+                  <span className="flex items-center gap-2">
+                    <Spinner className="size-4" />
+                    Creating...
+                  </span>
+                ) : (
+                  <span>Create Order</span>
+                )}
+              </Button>
+            </div>
+          </div>
+        </footer>
+      </form>
+    </TooltipProvider>
   );
 }
