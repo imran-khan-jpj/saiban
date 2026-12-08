@@ -4,13 +4,29 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import {
   IconCheck,
   IconChevronLeft,
   IconChevronRight,
+  IconDots,
+  IconEye,
   IconShoppingCart,
-  IconX as IconCancel,
+  IconX,
 } from "@tabler/icons-react";
 import { StatusBadge } from "@/components/common/status-badge";
+import { CompleteOrderButton } from "@/components/admin/orders/complete-order-button";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { formatOrderIdentifier } from "@/lib/order-identifier";
 import type {
@@ -25,8 +41,8 @@ interface CustomerOrdersCardProps {
   isError: boolean;
   page: number;
   onPageChange: (next: number) => void;
-  onConfirm: (orderId: string) => void;
-  onCancel: (orderId: string) => void;
+  onConfirm: (order: CustomerOrder) => void;
+  onCancel: (order: CustomerOrder) => void;
 }
 
 export function CustomerOrdersCard({
@@ -81,7 +97,7 @@ export function CustomerOrdersCard({
               const isPending = order.status === "pending";
               return (
                 <li key={order._id} className="py-3">
-                  <div className="flex items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="min-w-0">
                       <Link
                         href={`/admin/orders/${order._id}`}
@@ -95,31 +111,70 @@ export function CustomerOrdersCard({
                       </p>
                     </div>
 
-                    <div className="flex shrink-0 items-center gap-3">
+                    <div className="flex flex-wrap shrink-0 items-center gap-2 sm:gap-3">
                       <span className="text-sm font-semibold tabular-nums tracking-tight">
                         {formatCurrency(order.grandTotal)}
                       </span>
                       <StatusBadge status={order.status} />
                       {isPending && (
-                        <div className="flex items-center gap-1">
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-7 w-7 bg-emerald-100 text-emerald-700 hover:bg-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300"
-                            onClick={() => onConfirm(order._id)}
-                            title="Confirm order"
-                          >
-                            <IconCheck className="h-3.5 w-3.5" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-7 w-7 bg-red-100 text-red-700 hover:bg-red-200 dark:bg-red-950/40 dark:text-red-300"
-                            onClick={() => onCancel(order._id)}
-                            title="Cancel order"
-                          >
-                            <IconCancel className="h-3.5 w-3.5" />
-                          </Button>
+                        <div className="flex items-center gap-2">
+                          <CompleteOrderButton
+                            onClick={() => onConfirm(order)}
+                          />
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                className="h-9 w-9 text-muted-foreground hover:text-foreground"
+                                aria-label="Order actions"
+                              >
+                                <IconDots className="h-4 w-4" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="w-52">
+                              <DropdownMenuItem asChild>
+                                <Link href={`/admin/orders/${order._id}`}>
+                                  <IconEye className="mr-2 h-4 w-4" />
+                                  Open order
+                                </Link>
+                              </DropdownMenuItem>
+                              <DropdownMenuSeparator />
+                              <TooltipProvider delayDuration={200}>
+                                <Tooltip>
+                                  <TooltipTrigger asChild>
+                                    <DropdownMenuItem
+                                      aria-label="Mark as Completed"
+                                      onClick={() => onConfirm(order)}
+                                      className="text-emerald-700 focus:text-emerald-700 dark:text-emerald-400"
+                                    >
+                                      <IconCheck className="mr-2 h-4 w-4" />
+                                      Mark as Completed
+                                    </DropdownMenuItem>
+                                  </TooltipTrigger>
+                                  <TooltipContent side="left">
+                                    Mark as Completed
+                                  </TooltipContent>
+                                </Tooltip>
+                                <Tooltip>
+                                  <TooltipTrigger asChild>
+                                    <DropdownMenuItem
+                                      aria-label="Cancel Order"
+                                      onClick={() => onCancel(order)}
+                                      className="text-destructive focus:text-destructive"
+                                    >
+                                      <IconX className="mr-2 h-4 w-4" />
+                                      Cancel / Void Order
+                                    </DropdownMenuItem>
+                                  </TooltipTrigger>
+                                  <TooltipContent side="left">
+                                    Cancel Order
+                                  </TooltipContent>
+                                </Tooltip>
+                              </TooltipProvider>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
                         </div>
                       )}
                     </div>

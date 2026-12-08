@@ -13,17 +13,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import { IconPlus, IconCheck, IconX as IconCancel } from "@tabler/icons-react";
+import { IconPlus } from "@tabler/icons-react";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 
@@ -54,6 +44,12 @@ import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { OrdersStats } from "./orders-stats";
 import { OrdersToolbar } from "./orders-toolbar";
 import { OrderRowActions } from "./order-row-actions";
+import { CompleteOrderButton } from "./complete-order-button";
+import {
+  OrderStatusActionDialog,
+  type OrderStatusActionTarget,
+  type OrderStatusActionType,
+} from "./order-status-action-dialog";
 
 export function Orders() {
   const router = useRouter();
@@ -72,12 +68,8 @@ export function Orders() {
     setPagination((prev) => ({ ...prev, pageIndex: 0 }));
   }, [debouncedSearch, statusFilter]);
 
-  const [confirmingOrderId, setConfirmingOrderId] = React.useState<
-    string | null
-  >(null);
-  const [cancellingOrderId, setCancellingOrderId] = React.useState<
-    string | null
-  >(null);
+  const [statusActionTarget, setStatusActionTarget] =
+    React.useState<OrderStatusActionTarget | null>(null);
   const [paymentTarget, setPaymentTarget] = React.useState<{
     orderId: string;
     customerId: string;
@@ -131,13 +123,34 @@ export function Orders() {
     [router],
   );
 
-  const handleConfirm = React.useCallback((orderId: string) => {
-    setConfirmingOrderId(orderId);
-  }, []);
+  const openStatusAction = React.useCallback(
+    (order: Order, action: OrderStatusActionType) => {
+      const customerName =
+        `${order.customerId.firstName} ${order.customerId.lastName ?? ""}`.trim();
+      setStatusActionTarget({
+        orderId: order._id,
+        invoiceLabel: formatOrderIdentifier(order),
+        customerName: customerName || "Unknown customer",
+        totalAmount: order.grandTotal,
+        action,
+      });
+    },
+    [],
+  );
 
-  const handleCancel = React.useCallback((orderId: string) => {
-    setCancellingOrderId(orderId);
-  }, []);
+  const handleConfirm = React.useCallback(
+    (order: Order) => {
+      openStatusAction(order, "complete");
+    },
+    [openStatusAction],
+  );
+
+  const handleCancel = React.useCallback(
+    (order: Order) => {
+      openStatusAction(order, "cancel");
+    },
+    [openStatusAction],
+  );
 
   const handleRecordPaymentClick = React.useCallback(
     (orderId: string, customerId: string) => {
@@ -229,39 +242,16 @@ export function Orders() {
       {
         accessorKey: "status",
         header: "Status",
-        size: 185,
+        size: 210,
         cell: ({ row }) => {
           const isPending = row.original.status === "pending";
           return (
             <div className="flex items-center gap-2">
               <StatusBadge status={row.original.status} />
               {isPending && (
-                <div className="flex items-center gap-1">
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="h-7 w-7 bg-emerald-100 text-emerald-700 hover:bg-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleConfirm(row.original._id);
-                    }}
-                    title="Confirm order"
-                  >
-                    <IconCheck className="h-3.5 w-3.5" />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="h-7 w-7 bg-red-100 text-red-700 hover:bg-red-200 dark:bg-red-950/40 dark:text-red-300"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleCancel(row.original._id);
-                    }}
-                    title="Cancel order"
-                  >
-                    <IconCancel className="h-3.5 w-3.5" />
-                  </Button>
-                </div>
+                <CompleteOrderButton
+                  onClick={() => handleConfirm(row.original)}
+                />
               )}
             </div>
           );
@@ -292,8 +282,8 @@ export function Orders() {
                   row.original.customerId._id,
                 )
               }
-              onConfirm={() => handleConfirm(row.original._id)}
-              onCancel={() => handleCancel(row.original._id)}
+              onConfirm={() => handleConfirm(row.original)}
+              onCancel={() => handleCancel(row.original)}
             />
           </div>
         ),
@@ -302,30 +292,30 @@ export function Orders() {
     [handleView, handleConfirm, handleCancel, handleRecordPaymentClick],
   );
 
-  const handleConfirmOrder = () => {
-    if (!confirmingOrderId) return;
-    confirmOrder.mutate(confirmingOrderId, {
-      onSuccess: () => {
-        toast.success("Order confirmed");
-        setConfirmingOrderId(null);
-      },
-      onError: (err) => {
-        toast.error(`Failed to confirm: ${err.message}`);
-        setConfirmingOrderId(null);
-      },
-    });
-  };
+  const handleConfirmStatusAction = () => {
+    if (!statusActionTarget) return;
+    if (statusActionTarget.action === "complete") {
+      confirmOrder.mutate(statusActionTarget.orderId, {
+        onSuccess: () => {
+          toast.success("Order marked as completed");
+          setStatusActionTarget(null);
+        },
+        onError: (err) => {
+          toast.error(`Failed to complete order: ${err.message}`);
+          setStatusActionTarget(null);
+        },
+      });
+      return;
+    }
 
-  const handleCancelOrder = () => {
-    if (!cancellingOrderId) return;
-    cancelOrder.mutate(cancellingOrderId, {
+    cancelOrder.mutate(statusActionTarget.orderId, {
       onSuccess: () => {
         toast.success("Order cancelled");
-        setCancellingOrderId(null);
+        setStatusActionTarget(null);
       },
       onError: (err) => {
-        toast.error(`Failed to cancel: ${err.message}`);
-        setCancellingOrderId(null);
+        toast.error(`Failed to cancel order: ${err.message}`);
+        setStatusActionTarget(null);
       },
     });
   };
@@ -441,51 +431,13 @@ export function Orders() {
         </div>
       </div>
 
-      {/* Confirm order */}
-      <AlertDialog
-        open={!!confirmingOrderId}
-        onOpenChange={(open) => !open && setConfirmingOrderId(null)}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Confirm this order?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This will mark the order as confirmed and adjust inventory.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleConfirmOrder}>
-              {confirmOrder.isPending ? "Confirming…" : "Confirm"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-
-      {/* Cancel order */}
-      <AlertDialog
-        open={!!cancellingOrderId}
-        onOpenChange={(open) => !open && setCancellingOrderId(null)}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Cancel this order?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This action cannot be undone. The order will be permanently
-              cancelled.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Keep order</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={handleCancelOrder}
-              className="bg-destructive text-white hover:bg-destructive/80"
-            >
-              {cancelOrder.isPending ? "Cancelling…" : "Cancel order"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {/* Complete / Cancel order confirmation */}
+      <OrderStatusActionDialog
+        target={statusActionTarget}
+        onOpenChange={(open) => !open && setStatusActionTarget(null)}
+        onConfirm={handleConfirmStatusAction}
+        isPending={confirmOrder.isPending || cancelOrder.isPending}
+      />
 
       {/* Record payment */}
       <Dialog

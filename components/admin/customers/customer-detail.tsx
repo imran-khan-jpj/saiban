@@ -9,28 +9,27 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { IconNote } from "@tabler/icons-react";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 
 import { useGetCustomerById } from "@/app/api/customers/use-get-by-id";
-import { useGetCustomerOrders } from "@/app/api/customers/use-get-customer-orders";
+import {
+  useGetCustomerOrders,
+  type CustomerOrder,
+} from "@/app/api/customers/use-get-customer-orders";
 import { useGetCustomerTransactions } from "@/app/api/customers/use-get-customer-transactions";
 import { useUpdateCustomer } from "@/app/api/customers/use-update";
 import { useRecordPayment } from "@/app/api/customers/use-record-payment";
 import { useBalanceAdjustment } from "@/app/api/customers/use-balance-adjustment";
 import { useConfirmOrder } from "@/app/api/orders/use-confirm";
 import { useCancelOrder } from "@/app/api/orders/use-cancel";
+import { formatOrderIdentifier } from "@/lib/order-identifier";
+import {
+  OrderStatusActionDialog,
+  type OrderStatusActionTarget,
+  type OrderStatusActionType,
+} from "@/components/admin/orders/order-status-action-dialog";
 
 import { CustomerProfileHeader } from "./customer-profile-header";
 import { CustomerBalanceCards } from "./customer-balance-cards";
@@ -55,12 +54,8 @@ export function CustomerDetail({ customerId }: CustomerDetailProps) {
   const [isPaymentDialogOpen, setIsPaymentDialogOpen] = React.useState(false);
   const [isBalanceAdjustmentDialogOpen, setIsBalanceAdjustmentDialogOpen] =
     React.useState(false);
-  const [confirmingOrderId, setConfirmingOrderId] = React.useState<
-    string | null
-  >(null);
-  const [cancellingOrderId, setCancellingOrderId] = React.useState<
-    string | null
-  >(null);
+  const [statusActionTarget, setStatusActionTarget] =
+    React.useState<OrderStatusActionTarget | null>(null);
   const ordersPerPage = 10;
   const transactionsPerPage = 10;
 
@@ -104,36 +99,52 @@ export function CustomerDetail({ customerId }: CustomerDetailProps) {
     return map;
   }, [orders]);
 
-  const handleConfirmOrder = () => {
-    if (!confirmingOrderId) return;
-    confirmOrder.mutate(confirmingOrderId, {
-      onSuccess: () => {
-        toast.success("Order confirmed");
-        setConfirmingOrderId(null);
-        queryClient.invalidateQueries({
-          queryKey: ["customer-orders", customerId],
-        });
-      },
-      onError: (err) => {
-        toast.error(`Failed to confirm: ${err.message}`);
-        setConfirmingOrderId(null);
-      },
-    });
-  };
+  const openStatusAction = React.useCallback(
+    (order: CustomerOrder, action: OrderStatusActionType) => {
+      const customerName = customer
+        ? `${customer.firstName} ${customer.lastName ?? ""}`.trim()
+        : "";
+      setStatusActionTarget({
+        orderId: order._id,
+        invoiceLabel: formatOrderIdentifier(order),
+        customerName: customerName || "Unknown customer",
+        totalAmount: order.grandTotal,
+        action,
+      });
+    },
+    [customer],
+  );
 
-  const handleCancelOrder = () => {
-    if (!cancellingOrderId) return;
-    cancelOrder.mutate(cancellingOrderId, {
+  const handleConfirmStatusAction = () => {
+    if (!statusActionTarget) return;
+    if (statusActionTarget.action === "complete") {
+      confirmOrder.mutate(statusActionTarget.orderId, {
+        onSuccess: () => {
+          toast.success("Order marked as completed");
+          setStatusActionTarget(null);
+          queryClient.invalidateQueries({
+            queryKey: ["customer-orders", customerId],
+          });
+        },
+        onError: (err) => {
+          toast.error(`Failed to complete order: ${err.message}`);
+          setStatusActionTarget(null);
+        },
+      });
+      return;
+    }
+
+    cancelOrder.mutate(statusActionTarget.orderId, {
       onSuccess: () => {
         toast.success("Order cancelled");
-        setCancellingOrderId(null);
+        setStatusActionTarget(null);
         queryClient.invalidateQueries({
           queryKey: ["customer-orders", customerId],
         });
       },
       onError: (err) => {
-        toast.error(`Failed to cancel: ${err.message}`);
-        setCancellingOrderId(null);
+        toast.error(`Failed to cancel order: ${err.message}`);
+        setStatusActionTarget(null);
       },
     });
   };
@@ -260,8 +271,8 @@ export function CustomerDetail({ customerId }: CustomerDetailProps) {
           isError={isOrdersError}
           page={orderPage}
           onPageChange={setOrderPage}
-          onConfirm={setConfirmingOrderId}
-          onCancel={setCancellingOrderId}
+          onConfirm={(order) => openStatusAction(order, "complete")}
+          onCancel={(order) => openStatusAction(order, "cancel")}
         />
 
         <CustomerTransactionsCard
@@ -334,51 +345,13 @@ export function CustomerDetail({ customerId }: CustomerDetailProps) {
         </DialogContent>
       </Dialog>
 
-      {/* Confirm order */}
-      <AlertDialog
-        open={!!confirmingOrderId}
-        onOpenChange={(open) => !open && setConfirmingOrderId(null)}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Confirm this order?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This will mark the order as confirmed and update inventory.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleConfirmOrder}>
-              {confirmOrder.isPending ? "Confirming…" : "Confirm"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-
-      {/* Cancel order */}
-      <AlertDialog
-        open={!!cancellingOrderId}
-        onOpenChange={(open) => !open && setCancellingOrderId(null)}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Cancel this order?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This action cannot be undone. The order will be marked as
-              cancelled.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Keep order</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={handleCancelOrder}
-              className="bg-destructive text-white hover:bg-destructive/80"
-            >
-              {cancelOrder.isPending ? "Cancelling…" : "Cancel order"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {/* Complete / Cancel order confirmation */}
+      <OrderStatusActionDialog
+        target={statusActionTarget}
+        onOpenChange={(open) => !open && setStatusActionTarget(null)}
+        onConfirm={handleConfirmStatusAction}
+        isPending={confirmOrder.isPending || cancelOrder.isPending}
+      />
     </div>
   );
 }
