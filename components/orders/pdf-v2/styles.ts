@@ -301,9 +301,20 @@ export const pdfV2Styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: tokens.lineSoft,
   },
+  summaryLineLast: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingVertical: 3.5,
+  },
   summaryLabel: {
     fontSize: 8.5,
     color: tokens.muted,
+  },
+  summaryLabelStrong: {
+    fontSize: 8.5,
+    fontFamily: "Helvetica-Bold",
+    color: tokens.ink,
   },
   summaryValue: {
     fontSize: 8.5,

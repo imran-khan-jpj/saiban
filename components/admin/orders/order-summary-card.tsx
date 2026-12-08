@@ -2,6 +2,11 @@
 
 import type { Order } from "@/app/api/orders/use-get-all";
 import {
+  calculateOrderSummary,
+  formatDiscountAmount,
+  ORDER_SUMMARY_LABELS,
+} from "@/lib/order-summary";
+import {
   formatCurrency,
   formatPercent,
   getMarginPercent,
@@ -36,14 +41,13 @@ function resolveOrderCost(order: Order): number | null {
 }
 
 export function OrderSummaryCard({ order }: OrderSummaryCardProps) {
-  const showDiscount = parseCurrency(order.discountTotal) > 0;
-  const showGst = parseCurrency(order.gstTotal) > 0;
+  const summary = calculateOrderSummary(order);
 
   const resolvedCost = resolveOrderCost(order);
   // Orders created before cost tracking have a cost of 0; suppress the profit
   // block for them rather than implying a misleading 100% margin.
   const cost = resolvedCost != null && resolvedCost > 0 ? resolvedCost : null;
-  const revenue = parseCurrency(order.subtotal);
+  const revenue = summary.netSubtotal;
   const profit = cost != null ? getProfit(revenue, cost) : null;
   const margin = cost != null ? getMarginPercent(revenue, cost) : null;
 
@@ -56,23 +60,30 @@ export function OrderSummaryCard({ order }: OrderSummaryCardProps) {
       </header>
 
       <div className="space-y-3 px-5 py-4">
-        <Row label="Subtotal" value={formatCurrency(order.subtotal)} />
-        {showDiscount && (
+        <Row
+          label={ORDER_SUMMARY_LABELS.grossSubtotal}
+          value={formatCurrency(summary.grossSubtotal)}
+        />
+        {summary.hasDiscount && (
           <Row
-            label="Discount"
-            value={`− ${formatCurrency(order.discountTotal)}`}
+            label={ORDER_SUMMARY_LABELS.discount}
+            value={formatDiscountAmount(summary.discountTotal)}
             tone="muted"
           />
         )}
-        {showGst && (
-          <Row label="GST" value={formatCurrency(order.gstTotal)} tone="muted" />
+        {summary.hasGst && (
+          <Row
+            label={ORDER_SUMMARY_LABELS.gst}
+            value={formatCurrency(summary.gstTotal)}
+            tone="muted"
+          />
         )}
         <div className="border-t pt-3 mt-3 flex items-baseline justify-between">
           <span className="text-sm font-semibold text-foreground">
-            Grand total
+            {ORDER_SUMMARY_LABELS.grandTotal}
           </span>
           <span className="text-2xl font-semibold tabular-nums tracking-tight">
-            {formatCurrency(order.grandTotal)}
+            {formatCurrency(summary.grandTotal)}
           </span>
         </div>
 
