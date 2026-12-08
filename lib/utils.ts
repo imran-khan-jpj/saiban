@@ -147,6 +147,21 @@ export function formatCurrency(amount: CurrencyAmount): string {
 }
 
 /**
+ * Format a number as PKR currency rounded to whole rupees (no decimals)
+ * @param amount - Number or decimal string from API/forms
+ * @returns Formatted currency string (e.g., "Rs 10,188,409")
+ */
+export function formatCurrencyWhole(amount: CurrencyAmount): string {
+  const rounded = Math.round(parseCurrency(amount)) || 0;
+  return new Intl.NumberFormat("en-PK", {
+    style: "currency",
+    currency: "PKR",
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
+  }).format(rounded);
+}
+
+/**
  * Format date for input display (DD-MMM-YYYY format)
  * @param date - Date string in YYYY-MM-DD format or empty string
  * @returns Formatted date string (e.g., "01-Jan-2025") or empty string
