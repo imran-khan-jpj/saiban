@@ -338,6 +338,7 @@ export function Orders() {
         orderId: paymentTarget.orderId,
         amount: data.amount,
         paymentMethod: data.paymentMethod,
+        paymentDate: data.paymentDate,
         note: data.note,
       },
       {
@@ -499,6 +500,7 @@ export function Orders() {
             </DialogDescription>
           </DialogHeader>
           <PaymentForm
+            customerId={paymentTarget?.customerId}
             onSubmit={handleRecordPayment}
             onCancel={() => setPaymentTarget(null)}
             isSubmitting={recordPayment.isPending}

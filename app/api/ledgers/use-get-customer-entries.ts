@@ -30,6 +30,38 @@ interface GetCustomerLedgerEntriesResponse {
   };
 }
 
+export async function fetchAllCustomerLedgerEntries(
+  customerId: string,
+  filters: {
+    startDate?: string;
+    endDate?: string;
+  } = {},
+): Promise<CustomerLedgerEntry[]> {
+  const pageSize = 100;
+  const allEntries: CustomerLedgerEntry[] = [];
+  let page = 1;
+  let totalPages = 1;
+
+  while (page <= totalPages) {
+    const params = new URLSearchParams({
+      page: page.toString(),
+      limit: pageSize.toString(),
+    });
+    if (filters.startDate) params.append("startDate", filters.startDate);
+    if (filters.endDate) params.append("endDate", filters.endDate);
+
+    const response = await getClient<GetCustomerLedgerEntriesResponse>({
+      url: `/api/ledger/customer/${customerId}/entries?${params.toString()}`,
+    });
+
+    allEntries.push(...(response.data || []));
+    totalPages = Math.max(1, response.pagination?.pages ?? 1);
+    page += 1;
+  }
+
+  return allEntries;
+}
+
 export function useGetCustomerLedgerEntries(
   customerId: string,
   page: number = 1,
