@@ -26,15 +26,27 @@ import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { cn } from "@/lib/utils";
 
 interface CustomerComboboxProps {
+  id?: string;
   value: string;
   onChange: (customerId: string) => void;
+  placeholder?: string;
+  allowClear?: boolean;
   className?: string;
+  triggerClassName?: string;
+  error?: boolean;
+  disabled?: boolean;
 }
 
 export function CustomerCombobox({
+  id,
   value,
   onChange,
+  placeholder = "All customers",
+  allowClear = true,
   className,
+  triggerClassName,
+  error = false,
+  disabled = false,
 }: CustomerComboboxProps) {
   const [open, setOpen] = React.useState(false);
   const [searchInput, setSearchInput] = React.useState("");
@@ -76,19 +88,25 @@ export function CustomerCombobox({
 
   const labelText = selectedCustomer
     ? `${selectedCustomer.firstName} ${selectedCustomer.lastName ?? ""}`.trim()
-    : "All customers";
+    : placeholder;
 
   return (
     <div className={cn("flex items-center gap-1", className)}>
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <Button
+            id={id}
+            type="button"
             variant="outline"
             role="combobox"
             aria-expanded={open}
+            disabled={disabled}
             className={cn(
               "h-10 justify-between gap-2 min-w-[220px] max-w-[280px]",
               value && "border-foreground/30",
+              !selectedCustomer && "text-muted-foreground",
+              error && "border-destructive",
+              triggerClassName,
             )}
           >
             <span className="flex items-center gap-2 min-w-0 flex-1">
@@ -162,8 +180,9 @@ export function CustomerCombobox({
         </PopoverContent>
       </Popover>
 
-      {value && (
+      {allowClear && value && (
         <Button
+          type="button"
           variant="ghost"
           size="icon"
           onClick={() => onChange("")}

@@ -161,6 +161,7 @@ export function CustomerDetail({ customerId }: CustomerDetailProps) {
         orderId: data.orderId || undefined,
         amount: data.amount,
         paymentMethod: data.paymentMethod,
+        paymentDate: data.paymentDate,
         note: data.note,
       },
       {
@@ -303,6 +304,8 @@ export function CustomerDetail({ customerId }: CustomerDetailProps) {
             </DialogDescription>
           </DialogHeader>
           <PaymentForm
+            customerId={customerId}
+            currentBalance={customer.balance}
             onSubmit={handleRecordPayment}
             onCancel={() => setIsPaymentDialogOpen(false)}
             isSubmitting={recordPayment.isPending}

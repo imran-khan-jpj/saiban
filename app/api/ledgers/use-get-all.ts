@@ -35,6 +35,37 @@ export interface GetAllLedgerEntriesResponse {
   };
 }
 
+export async function fetchAllLedgerEntries(filters: {
+  customerId?: string;
+  startDate?: string;
+  endDate?: string;
+}): Promise<LedgerEntry[]> {
+  const pageSize = 100;
+  const allEntries: LedgerEntry[] = [];
+  let page = 1;
+  let totalPages = 1;
+
+  while (page <= totalPages) {
+    const params = new URLSearchParams({
+      page: page.toString(),
+      limit: pageSize.toString(),
+    });
+    if (filters.customerId) params.append("customerId", filters.customerId);
+    if (filters.startDate) params.append("startDate", filters.startDate);
+    if (filters.endDate) params.append("endDate", filters.endDate);
+
+    const response = await getClient<GetAllLedgerEntriesResponse>({
+      url: `/api/ledger/entries?${params.toString()}`,
+    });
+
+    allEntries.push(...(response.data || []));
+    totalPages = Math.max(1, response.pagination?.pages ?? 1);
+    page += 1;
+  }
+
+  return allEntries;
+}
+
 export const useGetAllLedgerEntries = (
   page: number = 1,
   limit: number = 10,
