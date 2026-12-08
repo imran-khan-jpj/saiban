@@ -92,8 +92,17 @@ export function CustomerDetail({ customerId }: CustomerDetailProps) {
   const recordPayment = useRecordPayment();
   const balanceAdjustment = useBalanceAdjustment();
 
-  const orders = ordersData?.data || [];
+  const orders = React.useMemo(() => ordersData?.data || [], [ordersData]);
   const transactions = transactionsData?.data || [];
+
+  const knownInvoices = React.useMemo(() => {
+    const map = new Map<string, string>();
+    for (const order of orders) {
+      const inv = order.invoiceNumber?.trim();
+      if (inv) map.set(order._id, inv);
+    }
+    return map;
+  }, [orders]);
 
   const handleConfirmOrder = () => {
     if (!confirmingOrderId) return;
@@ -261,6 +270,7 @@ export function CustomerDetail({ customerId }: CustomerDetailProps) {
           isError={isTransactionsError}
           page={transactionPage}
           onPageChange={setTransactionPage}
+          knownInvoices={knownInvoices}
         />
       </div>
 

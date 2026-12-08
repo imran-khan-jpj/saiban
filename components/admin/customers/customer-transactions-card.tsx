@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import {
@@ -9,8 +10,12 @@ import {
   IconChevronRight,
   IconReceipt,
 } from "@tabler/icons-react";
-import { cn } from "@/lib/utils";
-import { formatCurrency, formatDate } from "@/lib/utils";
+import { cn, formatCurrency, formatDate } from "@/lib/utils";
+import {
+  normalizeOrderNote,
+  resolveLedgerOrderReference,
+} from "@/lib/order-identifier";
+import { useOrderInvoiceLookup } from "@/app/api/orders/use-order-invoice-lookup";
 import type {
   CustomerTransaction,
   GetCustomerTransactionsResponse,
@@ -23,6 +28,7 @@ interface CustomerTransactionsCardProps {
   isError: boolean;
   page: number;
   onPageChange: (next: number) => void;
+  knownInvoices?: ReadonlyMap<string, string>;
 }
 
 const SOURCE_LABELS: Record<string, string> = {
@@ -39,8 +45,10 @@ export function CustomerTransactionsCard({
   isError,
   page,
   onPageChange,
+  knownInvoices,
 }: CustomerTransactionsCardProps) {
   const totalPages = transactionsData?.pagination.pages ?? 1;
+  const invoiceByOrderId = useOrderInvoiceLookup(transactions, knownInvoices);
 
   return (
     <section className="flex flex-col rounded-xl border bg-card">
@@ -80,7 +88,11 @@ export function CustomerTransactionsCard({
           <ul className="divide-y">
             {transactions.map((tx) => {
               const isDebit = tx.entryType === "debit";
-              const note = (tx.note ?? "").trim();
+              const { orderId, invoiceNumber } = resolveLedgerOrderReference(
+                tx,
+                invoiceByOrderId,
+              );
+              const note = normalizeOrderNote(tx.note, orderId, invoiceNumber);
               return (
                 <li key={tx._id} className="py-3">
                   <div className="flex items-center justify-between gap-3">
@@ -100,9 +112,19 @@ export function CustomerTransactionsCard({
                         )}
                       </div>
                       <div className="min-w-0">
-                        <p className="text-sm font-semibold text-foreground">
-                          {SOURCE_LABELS[tx.sourceType] ?? tx.sourceType}
-                        </p>
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                          <p className="text-sm font-semibold text-foreground">
+                            {SOURCE_LABELS[tx.sourceType] ?? tx.sourceType}
+                          </p>
+                          {orderId && invoiceNumber && (
+                            <Link
+                              href={`/admin/orders/${orderId}`}
+                              className="truncate font-mono text-xs font-medium text-foreground/80 hover:text-foreground hover:underline underline-offset-4"
+                            >
+                              {invoiceNumber}
+                            </Link>
+                          )}
+                        </div>
                         <p className="text-xs text-muted-foreground tabular-nums">
                           {formatDate(tx.createdAt)} · {isDebit ? "Debit" : "Credit"}
                         </p>

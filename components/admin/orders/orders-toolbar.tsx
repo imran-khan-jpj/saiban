@@ -32,7 +32,7 @@ export function OrdersToolbar({
       <div className="relative max-w-sm flex-1 min-w-[240px]">
         <IconSearch className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
         <Input
-          placeholder="Search orders…"
+          placeholder="Search by invoice # or customer…"
           value={searchInput}
           onChange={(e) => onSearchChange(e.target.value)}
           className="pl-9 pr-9 h-10"

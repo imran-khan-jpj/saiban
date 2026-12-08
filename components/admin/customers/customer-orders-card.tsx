@@ -12,6 +12,7 @@ import {
 } from "@tabler/icons-react";
 import { StatusBadge } from "@/components/common/status-badge";
 import { formatCurrency, formatDate } from "@/lib/utils";
+import { formatOrderIdentifier } from "@/lib/order-identifier";
 import type {
   CustomerOrder,
   GetCustomerOrdersResponse,
@@ -84,9 +85,9 @@ export function CustomerOrdersCard({
                     <div className="min-w-0">
                       <Link
                         href={`/admin/orders/${order._id}`}
-                        className="block truncate text-sm font-semibold text-foreground hover:underline underline-offset-4"
+                        className="block truncate font-mono text-sm font-semibold text-foreground hover:underline underline-offset-4"
                       >
-                        Order #{order._id.slice(-6).toUpperCase()}
+                        {formatOrderIdentifier(order)}
                       </Link>
                       <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
                         {order.items.length} item{order.items.length === 1 ? "" : "s"} ·{" "}

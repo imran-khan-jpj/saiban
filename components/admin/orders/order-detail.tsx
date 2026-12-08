@@ -27,6 +27,7 @@ import { useRecordPayment } from "@/app/api/customers/use-record-payment";
 import { GeneratePDF } from "@/components/orders/generate-pdf";
 import { StatusBadge } from "@/components/common/status-badge";
 import { formatDate } from "@/lib/utils";
+import { formatOrderIdentifier } from "@/lib/order-identifier";
 import { DEFAULT_INVOICE_WARRANTY_NOTE } from "@/components/orders/constants";
 import {
   PaymentForm,
@@ -93,9 +94,7 @@ export function OrderDetail({ orderId }: OrderDetailProps) {
     );
   }
 
-  const orderNumber = order.invoiceNumber
-    ? order.invoiceNumber
-    : `#${order._id.slice(-6).toUpperCase()}`;
+  const orderNumber = formatOrderIdentifier(order);
 
   return (
     <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-6 px-4 pb-10 pt-6 sm:px-6">

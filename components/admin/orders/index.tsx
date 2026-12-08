@@ -45,6 +45,10 @@ import {
 } from "@/components/admin/customers/payment-form";
 import { StatusBadge } from "@/components/common/status-badge";
 import { formatCurrency, formatDate } from "@/lib/utils";
+import {
+  formatOrderIdentifier,
+  matchesOrderSearch,
+} from "@/lib/order-identifier";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 
 import { OrdersStats } from "./orders-stats";
@@ -79,10 +83,13 @@ export function Orders() {
     customerId: string;
   } | null>(null);
 
+  const normalizedSearch = debouncedSearch.trim();
+  const isClientSearchFiltered = normalizedSearch.length > 0;
+
   const { data, isLoading, isFetching, isError, error } = useGetAllOrders(
-    pagination.pageIndex + 1,
-    pagination.pageSize,
-    debouncedSearch || undefined,
+    isClientSearchFiltered ? 1 : pagination.pageIndex + 1,
+    isClientSearchFiltered ? 500 : pagination.pageSize,
+    undefined,
     statusFilter || undefined,
   );
 
@@ -90,7 +97,7 @@ export function Orders() {
   const cancelOrder = useCancelOrder();
   const recordPayment = useRecordPayment();
 
-  const orders = React.useMemo(
+  const allMappedOrders = React.useMemo(
     () =>
       (data?.data || []).map((o) => ({
         ...o,
@@ -98,6 +105,24 @@ export function Orders() {
       })),
     [data],
   );
+
+  const filteredOrders = React.useMemo(() => {
+    if (!isClientSearchFiltered) return allMappedOrders;
+    return allMappedOrders.filter((order) =>
+      matchesOrderSearch(order, normalizedSearch),
+    );
+  }, [allMappedOrders, isClientSearchFiltered, normalizedSearch]);
+
+  const orders = React.useMemo(() => {
+    if (!isClientSearchFiltered) return filteredOrders;
+    const start = pagination.pageIndex * pagination.pageSize;
+    return filteredOrders.slice(start, start + pagination.pageSize);
+  }, [
+    filteredOrders,
+    isClientSearchFiltered,
+    pagination.pageIndex,
+    pagination.pageSize,
+  ]);
 
   const handleView = React.useCallback(
     (orderId: string) => {
@@ -124,9 +149,26 @@ export function Orders() {
   const columns = React.useMemo<ColumnDef<Order & { id: string }>[]>(
     () => [
       {
+        accessorKey: "invoiceNumber",
+        header: "Invoice #",
+        size: 155,
+        cell: ({ row }) => {
+          const invoiceLabel = formatOrderIdentifier(row.original);
+          return (
+            <Link
+              href={`/admin/orders/${row.original._id}`}
+              onClick={(e) => e.stopPropagation()}
+              className="inline-block truncate font-mono text-sm font-semibold text-foreground hover:underline underline-offset-4"
+            >
+              {invoiceLabel}
+            </Link>
+          );
+        },
+      },
+      {
         accessorKey: "customerId",
         header: "Customer",
-        size: 250,
+        size: 240,
         cell: ({ row }) => {
           const c = row.original.customerId;
           const fullName = `${c.firstName} ${c.lastName ?? ""}`.trim();
@@ -141,14 +183,13 @@ export function Orders() {
                 <TooltipProvider delayDuration={300}>
                   <Tooltip>
                     <TooltipTrigger asChild>
-                      <button
-                        onClick={() =>
-                          router.push(`/admin/customers/${c._id}`)
-                        }
+                      <Link
+                        href={`/admin/customers/${c._id}`}
+                        onClick={(e) => e.stopPropagation()}
                         className="block w-full text-left truncate text-sm font-semibold text-foreground hover:underline underline-offset-4"
                       >
                         {fullName}
-                      </button>
+                      </Link>
                     </TooltipTrigger>
                     <TooltipContent className="max-w-[320px]">
                       {fullName}
@@ -258,7 +299,7 @@ export function Orders() {
         ),
       },
     ],
-    [router, handleView, handleConfirm, handleCancel, handleRecordPaymentClick],
+    [handleView, handleConfirm, handleCancel, handleRecordPaymentClick],
   );
 
   const handleConfirmOrder = () => {
@@ -312,7 +353,12 @@ export function Orders() {
     );
   };
 
-  const totalCount = data?.pagination.total ?? 0;
+  const totalCount = isClientSearchFiltered
+    ? filteredOrders.length
+    : (data?.pagination.total ?? 0);
+  const pageCount = isClientSearchFiltered
+    ? Math.max(1, Math.ceil(filteredOrders.length / pagination.pageSize))
+    : data?.pagination.pages;
   const showingFrom =
     orders.length === 0 ? 0 : pagination.pageIndex * pagination.pageSize + 1;
   const showingTo = pagination.pageIndex * pagination.pageSize + orders.length;
@@ -384,10 +430,11 @@ export function Orders() {
               columns={columns}
               enableRowSelection={false}
               manualPagination={true}
-              pageCount={data?.pagination.pages}
+              pageCount={pageCount}
               pagination={pagination}
               onPaginationChange={setPagination}
               isFetching={isFetching}
+              onRowClick={(order) => handleView(order._id)}
             />
           )}
         </div>

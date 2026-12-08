@@ -5,6 +5,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { StatusBadge } from "@/components/common/status-badge";
 import { useGetAllOrders } from "@/app/api/orders/use-get-all";
 import { ADMIN_ROUTES } from "@/lib/admin-routes";
+import { formatOrderIdentifier } from "@/lib/order-identifier";
 import { formatDate, formatCurrency } from "@/lib/utils";
 
 export function RecentOrdersCard() {
@@ -47,9 +48,14 @@ export function RecentOrdersCard() {
                   className="flex items-center justify-between gap-3 group"
                 >
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold text-foreground group-hover:underline">
-                      {order.customerId.firstName} {order.customerId.lastName}
-                    </p>
+                    <div className="flex items-center gap-2 min-w-0">
+                      <p className="truncate text-sm font-semibold text-foreground group-hover:underline">
+                        {order.customerId.firstName} {order.customerId.lastName}
+                      </p>
+                      <span className="shrink-0 font-mono text-xs text-muted-foreground">
+                        {formatOrderIdentifier(order)}
+                      </span>
+                    </div>
                     <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
                       {order.items.length} item{order.items.length === 1 ? "" : "s"}{" "}
                       · {formatDate(order.createdAt)}

@@ -83,6 +83,7 @@ export function DataTable<TData extends { id: number | string }>({
   pagination: externalPagination,
   manualPagination = false,
   isFetching = false,
+  onRowClick,
 }: {
   data: TData[];
   columns: ColumnDef<TData>[];
@@ -99,6 +100,8 @@ export function DataTable<TData extends { id: number | string }>({
   /** When true, pagination buttons are disabled and a small spinner is
    * shown next to the page indicator so users know data is being refreshed. */
   isFetching?: boolean;
+  /** Optional click handler for table rows (ignores clicks on nested interactive controls). */
+  onRowClick?: (row: TData) => void;
 }) {
   const [rowSelection, setRowSelection] = React.useState({});
   const [columnVisibility, setColumnVisibility] =
@@ -228,7 +231,28 @@ export function DataTable<TData extends { id: number | string }>({
                     <TableRow
                       key={row.id}
                       data-state={row.getIsSelected() && "selected"}
-                      className="group border-0"
+                      className={cn(
+                        "group border-0",
+                        onRowClick && "cursor-pointer",
+                      )}
+                      onClick={
+                        onRowClick
+                          ? (e) => {
+                              const target = e.target as HTMLElement | null;
+                              if (
+                                target?.closest(
+                                  'a, button, input, select, textarea, [role="button"], [role="menuitem"], [data-row-click-ignore]',
+                                )
+                              ) {
+                                return;
+                              }
+                              if (window.getSelection()?.toString()) {
+                                return;
+                              }
+                              onRowClick(row.original);
+                            }
+                          : undefined
+                      }
                     >
                       {visibleCells.map((cell, idx) => {
                         const isPinnedRight =

@@ -28,6 +28,7 @@ export interface OrderItem {
 
 export interface CustomerOrder {
   _id: string;
+  invoiceNumber?: string;
   customerId: {
     _id: string;
     firstName: string;

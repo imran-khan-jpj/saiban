@@ -28,6 +28,11 @@ import {
   type CustomerLedgerEntry,
 } from "@/app/api/ledgers/use-get-customer-entries";
 import { CustomerAvatar } from "@/components/admin/customers/customer-avatar";
+import { useOrderInvoiceLookup } from "@/app/api/orders/use-order-invoice-lookup";
+import {
+  normalizeOrderNote,
+  resolveLedgerOrderReference,
+} from "@/lib/order-identifier";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { cn } from "@/lib/utils";
 
@@ -109,6 +114,8 @@ export function CustomerLedgerRecords({
     [data],
   );
 
+  const invoiceByOrderId = useOrderInvoiceLookup(entries);
+
   const columns = React.useMemo<
     ColumnDef<CustomerLedgerEntry & { id: string }>[]
   >(
@@ -116,19 +123,37 @@ export function CustomerLedgerRecords({
       {
         accessorKey: "sourceType",
         header: "Source",
-        size: 240,
+        size: 260,
         cell: ({ row }) => {
           const Icon = SOURCE_ICONS[row.original.sourceType] ?? IconReceipt;
           const label =
             SOURCE_LABELS[row.original.sourceType] ?? row.original.sourceType;
-          const note = (row.original.note ?? "").trim();
+          const { orderId, invoiceNumber } = resolveLedgerOrderReference(
+            row.original,
+            invoiceByOrderId,
+          );
+          const note = normalizeOrderNote(
+            row.original.note,
+            orderId,
+            invoiceNumber,
+          );
           return (
             <div className="flex items-start gap-2 text-sm min-w-0">
               <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
                 <Icon className="h-3.5 w-3.5" />
               </span>
               <div className="min-w-0">
-                <div className="capitalize">{label}</div>
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                  <span className="capitalize">{label}</span>
+                  {orderId && invoiceNumber && (
+                    <Link
+                      href={`/admin/orders/${orderId}`}
+                      className="truncate font-mono text-xs font-medium text-foreground/80 hover:text-foreground hover:underline underline-offset-4"
+                    >
+                      {invoiceNumber}
+                    </Link>
+                  )}
+                </div>
                 {note.length > 0 && (
                   <div
                     className="truncate text-xs text-muted-foreground"
@@ -199,7 +224,7 @@ export function CustomerLedgerRecords({
         },
       },
     ],
-    [],
+    [invoiceByOrderId],
   );
 
   const totalCount = data?.pagination.total ?? 0;

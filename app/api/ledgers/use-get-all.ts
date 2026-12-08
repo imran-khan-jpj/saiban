@@ -14,7 +14,10 @@ export interface LedgerEntry {
   entryType: "debit" | "credit";
   amount: number;
   sourceType: string;
-  sourceId: string;
+  sourceId: string | { _id: string; invoiceNumber?: string };
+  invoiceNumber?: string;
+  orderInvoiceNumber?: string;
+  order?: { _id?: string; invoiceNumber?: string };
   balance: number;
   note: string;
   createdAt: string;
