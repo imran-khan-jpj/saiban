@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ColumnDef } from "@tanstack/react-table";
 import { Button } from "@/components/ui/button";
@@ -11,7 +12,6 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog";
 import {
   AlertDialog,
@@ -35,11 +35,9 @@ import {
 } from "@/components/ui/tooltip";
 import { DataTable } from "@/components/data-table";
 import { useGetAllOrders, Order } from "@/app/api/orders/use-get-all";
-import { useCreateOrder } from "@/app/api/orders/use-create";
 import { useConfirmOrder } from "@/app/api/orders/use-confirm";
 import { useCancelOrder } from "@/app/api/orders/use-cancel";
 import { useRecordPayment } from "@/app/api/customers/use-record-payment";
-import { OrderForm } from "@/components/orders/order-form";
 import { CustomerAvatar } from "@/components/admin/customers/customer-avatar";
 import {
   PaymentForm,
@@ -52,16 +50,6 @@ import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { OrdersStats } from "./orders-stats";
 import { OrdersToolbar } from "./orders-toolbar";
 import { OrderRowActions } from "./order-row-actions";
-
-interface CreateOrderPayload {
-  customerId: string;
-  items: Array<{
-    productId: string;
-    quantity: number;
-    discountPercentage: number;
-  }>;
-  note: string;
-}
 
 export function Orders() {
   const router = useRouter();
@@ -80,7 +68,6 @@ export function Orders() {
     setPagination((prev) => ({ ...prev, pageIndex: 0 }));
   }, [debouncedSearch, statusFilter]);
 
-  const [isAddDialogOpen, setIsAddDialogOpen] = React.useState(false);
   const [confirmingOrderId, setConfirmingOrderId] = React.useState<
     string | null
   >(null);
@@ -99,7 +86,6 @@ export function Orders() {
     statusFilter || undefined,
   );
 
-  const createOrder = useCreateOrder();
   const confirmOrder = useConfirmOrder();
   const cancelOrder = useCancelOrder();
   const recordPayment = useRecordPayment();
@@ -275,18 +261,6 @@ export function Orders() {
     [router, handleView, handleConfirm, handleCancel, handleRecordPaymentClick],
   );
 
-  const handleAddOrder = (payload: CreateOrderPayload) => {
-    createOrder.mutate(payload, {
-      onSuccess: () => {
-        toast.success("Order created");
-        setIsAddDialogOpen(false);
-      },
-      onError: (err) => {
-        toast.error(`Failed to create order: ${err.message}`);
-      },
-    });
-  };
-
   const handleConfirmOrder = () => {
     if (!confirmingOrderId) return;
     confirmOrder.mutate(confirmingOrderId, {
@@ -357,27 +331,12 @@ export function Orders() {
             all customers.
           </p>
         </div>
-        <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
-          <DialogTrigger asChild>
-            <Button>
-              <IconPlus className="mr-2 h-4 w-4" />
-              Create order
-            </Button>
-          </DialogTrigger>
-          <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
-            <DialogHeader>
-              <DialogTitle>Create new order</DialogTitle>
-              <DialogDescription>
-                Pick a customer, then add the items they&apos;re buying.
-              </DialogDescription>
-            </DialogHeader>
-            <OrderForm
-              onSubmit={handleAddOrder}
-              onCancel={() => setIsAddDialogOpen(false)}
-              isSubmitting={createOrder.isPending}
-            />
-          </DialogContent>
-        </Dialog>
+        <Button asChild>
+          <Link href="/admin/orders/new">
+            <IconPlus className="mr-2 h-4 w-4" />
+            Create order
+          </Link>
+        </Button>
       </header>
 
       <OrdersStats />
