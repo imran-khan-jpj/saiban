@@ -30,6 +30,7 @@ import {
 } from "@tabler/icons-react";
 import { useGetAllCustomers } from "@/app/api/customers/use-get-all";
 import { useGetAllProducts, type Product } from "@/app/api/products/use-get-all";
+import { ExpiryBadge } from "@/components/admin/products/expiry-badge";
 import {
   formatCurrency,
   formatPercent,
@@ -478,10 +479,17 @@ export function OrderForm({
                                     : "opacity-0"
                                 }`}
                               />
-                              <div className="flex-1">
-                                <div>
-                                  {product.name} -{" "}
-                                  {formatCurrency(product.unitPrice)}
+                              <div className="flex-1 min-w-0">
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="truncate">
+                                    {product.name} -{" "}
+                                    {formatCurrency(product.unitPrice)}
+                                  </span>
+                                  <ExpiryBadge
+                                    expiry={product.expiry}
+                                    compact
+                                    className="shrink-0"
+                                  />
                                 </div>
                                 <div className="text-xs text-muted-foreground">
                                   Stock: {product.quantityInStock}{" "}
@@ -497,6 +505,19 @@ export function OrderForm({
                   </Command>
                 </PopoverContent>
               </Popover>
+              {items[index]?.product && (() => {
+                const selectedProduct = products.find(
+                  (p) => p._id === items[index]?.product,
+                );
+                if (!selectedProduct?.expiry) return null;
+                return (
+                  <ExpiryBadge
+                    expiry={selectedProduct.expiry}
+                    compact
+                    className="mt-1"
+                  />
+                );
+              })()}
               {errors.items?.[index]?.product && (
                 <p className="text-sm text-red-500">
                   {errors.items[index]?.product?.message}

@@ -9,6 +9,11 @@ import {
   type Styles,
 } from "@react-pdf/renderer";
 import type { Order } from "@/app/api/orders/use-get-all";
+import {
+  calculateOrderSummary,
+  formatDiscountAmount,
+  ORDER_SUMMARY_LABELS,
+} from "@/lib/order-summary";
 import { formatDate, formatCurrency, parseCurrency } from "@/lib/utils";
 import { pdfV2Styles as s } from "./styles";
 
@@ -71,6 +76,7 @@ export function OrderPDFV2({
   companyLogo,
 }: OrderPDFV2Props) {
   const totalQty = order.items.reduce((sum, item) => sum + item.quantity, 0);
+  const summary = calculateOrderSummary(order);
 
   const customer = order.customerId as Order["customerId"] & {
     streetAddress?: string;
@@ -252,7 +258,7 @@ export function OrderPDFV2({
             <View style={[s.td, s.colDiscPrice]} />
             <View style={[s.tdLast, s.colNetValue]}>
               <Text style={[s.cellTextStrong, { textAlign: "right" }]}>
-                {formatCurrency(order.grandTotal)}
+                {formatCurrency(summary.grandTotal)}
               </Text>
             </View>
           </View>
@@ -282,29 +288,63 @@ export function OrderPDFV2({
               </View>
               <View style={s.summaryBody}>
                 <View style={s.summaryLine}>
-                  <Text style={s.summaryLabel}>Current Bill</Text>
+                  <Text style={s.summaryLabel}>
+                    {ORDER_SUMMARY_LABELS.grossSubtotal}
+                  </Text>
                   <Text style={s.summaryValue}>
-                    {formatCurrency(balance.currentOrderBill.amount)}
+                    {formatCurrency(summary.grossSubtotal)}
                   </Text>
                 </View>
-                <View style={s.summaryLine}>
-                  <Text style={s.summaryLabel}>Previous Balance</Text>
+                {summary.hasDiscount && (
+                  <View style={s.summaryLine}>
+                    <Text style={s.summaryLabel}>
+                      {ORDER_SUMMARY_LABELS.discount}
+                    </Text>
+                    <Text style={s.summaryValue}>
+                      {formatDiscountAmount(summary.discountTotal)}
+                    </Text>
+                  </View>
+                )}
+                {summary.hasGst && (
+                  <View style={s.summaryLine}>
+                    <Text style={s.summaryLabel}>
+                      {ORDER_SUMMARY_LABELS.gst}
+                    </Text>
+                    <Text style={s.summaryValue}>
+                      {formatCurrency(summary.gstTotal)}
+                    </Text>
+                  </View>
+                )}
+                <View style={balance ? s.summaryLine : s.summaryLineLast}>
+                  <Text style={s.summaryLabelStrong}>
+                    {ORDER_SUMMARY_LABELS.grandTotal}
+                  </Text>
                   <Text style={s.summaryValue}>
-                    {formatCurrency(balance.previousBalance.amount)}
+                    {formatCurrency(summary.grandTotal)}
                   </Text>
                 </View>
+                {balance && (
+                  <View style={s.summaryLineLast}>
+                    <Text style={s.summaryLabel}>Previous Balance</Text>
+                    <Text style={s.summaryValue}>
+                      {formatCurrency(balance.previousBalance.amount)}
+                    </Text>
+                  </View>
+                )}
               </View>
-              <View style={s.netPayableRow}>
-                <View>
-                  <Text style={s.netPayableLabel}>Net Payable</Text>
-                  <Text style={s.netPayableSubtitle}>
-                    Previous balance + current bill
+              {balance && (
+                <View style={s.netPayableRow}>
+                  <View>
+                    <Text style={s.netPayableLabel}>Net Payable</Text>
+                    <Text style={s.netPayableSubtitle}>
+                      Previous balance + grand total
+                    </Text>
+                  </View>
+                  <Text style={s.netPayableValue}>
+                    {formatCurrency(balance.netPayable.amount)}
                   </Text>
                 </View>
-                <Text style={s.netPayableValue}>
-                  {formatCurrency(balance.netPayable.amount)}
-                </Text>
-              </View>
+              )}
             </View>
 
             <View style={s.signatureBlock}>
