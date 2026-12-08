@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ColumnDef } from "@tanstack/react-table";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -42,28 +43,62 @@ import {
   getMarginPercent,
   parseCurrency,
 } from "@/lib/utils";
+import {
+  matchesExpiryFilter,
+  normalizeExpiryFilter,
+  type ExpiryFilter,
+} from "@/lib/expiry";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 
 import { ProductStats } from "./product-stats";
 import { ProductsToolbar } from "./products-toolbar";
 import { StockIndicator } from "./stock-indicator";
+import { ExpiryBadge } from "./expiry-badge";
 import { ProductRowActions } from "./product-row-actions";
 import { ProductForm, type ProductFormOutput } from "./product-form";
 import { ProductDetailsDialog } from "./product-details-dialog";
 
 export function Products() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const urlExpiryFilter = normalizeExpiryFilter(searchParams.get("expiry"));
+
   const [searchInput, setSearchInput] = React.useState("");
   const [stockStatus, setStockStatus] = React.useState("");
+  const [expiryFilter, setExpiryFilter] =
+    React.useState<ExpiryFilter>(urlExpiryFilter);
   const [pagination, setPagination] = React.useState({
     pageIndex: 0,
     pageSize: 10,
   });
 
+  React.useEffect(() => {
+    setExpiryFilter(urlExpiryFilter);
+  }, [urlExpiryFilter]);
+
+  const handleExpiryFilterChange = React.useCallback(
+    (next: ExpiryFilter) => {
+      setExpiryFilter(next);
+      const params = new URLSearchParams(searchParams.toString());
+      if (next === "all") {
+        params.delete("expiry");
+      } else {
+        params.set("expiry", next);
+      }
+      const query = params.toString();
+      router.replace(query ? `${pathname}?${query}` : pathname, {
+        scroll: false,
+      });
+    },
+    [pathname, router, searchParams],
+  );
+
   const debouncedSearch = useDebouncedValue(searchInput, 400);
 
   React.useEffect(() => {
     setPagination((prev) => ({ ...prev, pageIndex: 0 }));
-  }, [debouncedSearch, stockStatus]);
+  }, [debouncedSearch, stockStatus, expiryFilter]);
 
   const [isFormDialogOpen, setIsFormDialogOpen] = React.useState(false);
   const [editingProduct, setEditingProduct] = React.useState<Product | null>(
@@ -76,9 +111,10 @@ export function Products() {
     string | null
   >(null);
 
+  const isClientExpiryFiltered = expiryFilter !== "all";
   const { data, isLoading, isFetching, isError, error } = useGetAllProducts(
-    pagination.pageIndex + 1,
-    pagination.pageSize,
+    isClientExpiryFiltered ? 1 : pagination.pageIndex + 1,
+    isClientExpiryFiltered ? 500 : pagination.pageSize,
     debouncedSearch || undefined,
     stockStatus || undefined,
   );
@@ -93,7 +129,7 @@ export function Products() {
     isError: isProductError,
   } = useGetProductById(viewingProductId);
 
-  const products = React.useMemo(
+  const allMappedProducts = React.useMemo(
     () =>
       (data?.data || []).map((product) => ({
         ...product,
@@ -101,6 +137,24 @@ export function Products() {
       })),
     [data],
   );
+
+  const filteredProducts = React.useMemo(() => {
+    if (!isClientExpiryFiltered) return allMappedProducts;
+    return allMappedProducts.filter((product) =>
+      matchesExpiryFilter(product.expiry, expiryFilter),
+    );
+  }, [allMappedProducts, expiryFilter, isClientExpiryFiltered]);
+
+  const products = React.useMemo(() => {
+    if (!isClientExpiryFiltered) return filteredProducts;
+    const start = pagination.pageIndex * pagination.pageSize;
+    return filteredProducts.slice(start, start + pagination.pageSize);
+  }, [
+    filteredProducts,
+    isClientExpiryFiltered,
+    pagination.pageIndex,
+    pagination.pageSize,
+  ]);
 
   const handleEdit = React.useCallback((product: Product & { id: string }) => {
     setEditingProduct(product);
@@ -120,7 +174,7 @@ export function Products() {
       {
         accessorKey: "name",
         header: "Product",
-        size: 240,
+        size: 220,
         cell: ({ row }) => (
           <div className="min-w-0">
             <p className="truncate text-sm font-semibold text-foreground">
@@ -136,7 +190,7 @@ export function Products() {
       {
         accessorKey: "formulation",
         header: "Formulation",
-        size: 115,
+        size: 105,
         cell: ({ row }) => (
           <Badge
             variant="outline"
@@ -149,7 +203,7 @@ export function Products() {
       {
         accessorKey: "quantityInStock",
         header: "Stock",
-        size: 145,
+        size: 140,
         cell: ({ row }) => (
           <StockIndicator
             quantity={row.original.quantityInStock}
@@ -160,7 +214,7 @@ export function Products() {
       {
         accessorKey: "purchasePrice",
         header: () => <div className="text-right">Cost</div>,
-        size: 105,
+        size: 95,
         cell: ({ row }) => {
           const cost = parseCurrency(row.original.purchasePrice);
           return (
@@ -173,7 +227,7 @@ export function Products() {
       {
         accessorKey: "unitPrice",
         header: () => <div className="text-right">Sale price</div>,
-        size: 125,
+        size: 115,
         cell: ({ row }) => {
           const cost = parseCurrency(row.original.purchasePrice);
           const margin =
@@ -201,9 +255,15 @@ export function Products() {
         },
       },
       {
+        accessorKey: "expiry",
+        header: "Expiry",
+        size: 140,
+        cell: ({ row }) => <ExpiryBadge expiry={row.original.expiry} />,
+      },
+      {
         accessorKey: "createdAt",
         header: "Added",
-        size: 105,
+        size: 95,
         cell: ({ row }) => (
           <div className="text-xs text-muted-foreground tabular-nums">
             {formatDate(row.original.createdAt)}
@@ -271,7 +331,12 @@ export function Products() {
     });
   };
 
-  const totalCount = data?.pagination.total ?? 0;
+  const totalCount = isClientExpiryFiltered
+    ? filteredProducts.length
+    : (data?.pagination.total ?? 0);
+  const pageCount = isClientExpiryFiltered
+    ? Math.max(1, Math.ceil(filteredProducts.length / pagination.pageSize))
+    : data?.pagination.pages;
   const showingFrom =
     products.length === 0 ? 0 : pagination.pageIndex * pagination.pageSize + 1;
   const showingTo = pagination.pageIndex * pagination.pageSize + products.length;
@@ -338,6 +403,8 @@ export function Products() {
         onSearchChange={setSearchInput}
         stockStatus={stockStatus}
         onStockStatusChange={setStockStatus}
+        expiryFilter={expiryFilter}
+        onExpiryFilterChange={handleExpiryFilterChange}
       />
 
       {/* Table card */}
@@ -376,7 +443,7 @@ export function Products() {
               columns={columns}
               enableRowSelection={false}
               manualPagination={true}
-              pageCount={data?.pagination.pages}
+              pageCount={pageCount}
               pagination={pagination}
               onPaginationChange={setPagination}
               isFetching={isFetching}

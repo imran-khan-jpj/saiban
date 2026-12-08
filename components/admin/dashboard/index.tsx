@@ -6,6 +6,7 @@ import { useGetAllProducts } from "@/app/api/products/use-get-all";
 import { useGetAllOrders } from "@/app/api/orders/use-get-all";
 import { useApp } from "@/providers/app-provider";
 import { ADMIN_ROUTES } from "@/lib/admin-routes";
+import { getExpiryStatus } from "@/lib/expiry";
 import {
   formatCurrency,
   parseCurrency,
@@ -37,11 +38,20 @@ export function Dashboard() {
     undefined,
     "out_of_stock",
   );
+  const { data: allProductsData } = useGetAllProducts(1, 500);
   const { data: pendingOrdersData } = useGetAllOrders(
     1,
     1,
     undefined,
     "pending",
+  );
+
+  const expiredProductsCount = React.useMemo(
+    () =>
+      (allProductsData?.data ?? []).filter(
+        (product) => getExpiryStatus(product.expiry) === "expired",
+      ).length,
+    [allProductsData],
   );
 
   const m = metrics?.metrics;
@@ -72,6 +82,15 @@ export function Dashboard() {
       {/* Alerts strip */}
       <AlertsBar
         alerts={[
+          {
+            label:
+              expiredProductsCount === 1
+                ? "expired product"
+                : "expired products",
+            count: expiredProductsCount,
+            href: `${ADMIN_ROUTES.products}?expiry=expired`,
+            tone: "danger",
+          },
           {
             label: "out of stock",
             count: outOfStockData?.pagination.total ?? 0,
