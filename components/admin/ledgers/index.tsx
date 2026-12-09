@@ -51,13 +51,15 @@ import {
   normalizeOrderNote,
   resolveLedgerOrderReference,
 } from "@/lib/order-identifier";
-import { formatCurrency, formatDate, parseCurrency } from "@/lib/utils";
+import { formatCurrency, formatDate } from "@/lib/utils";
 import { cn } from "@/lib/utils";
 import { StatusBadge } from "@/components/common/status-badge";
 import {
+  getSignedLedgerAmount,
   matchesLedgerTransactionType,
   parseTimestamp,
   resolveAdminTableState,
+  resolveTablePaginationCounts,
   sortRows,
   type LedgerTransactionTypeFilter,
 } from "@/lib/table-utils";
@@ -124,11 +126,10 @@ export function Ledgers() {
     useClientCorpus,
   );
 
-  const data = useClientCorpus
-    ? (corpusQuery.data ?? paginatedQuery.data)
-    : paginatedQuery.data;
+  const isCorpusReady = useClientCorpus && Boolean(corpusQuery.data);
+  const data = isCorpusReady ? corpusQuery.data : paginatedQuery.data;
   const isFetching = useClientCorpus
-    ? corpusQuery.isFetching
+    ? corpusQuery.isFetching || corpusQuery.isLoading
     : paginatedQuery.isFetching;
   const isError = useClientCorpus
     ? corpusQuery.isError && !data
@@ -153,7 +154,7 @@ export function Ledgers() {
           case "createdAt":
             return parseTimestamp(entry.createdAt);
           case "amount":
-            return parseCurrency(entry.amount);
+            return getSignedLedgerAmount(entry);
           default:
             return null;
         }
@@ -194,12 +195,12 @@ export function Ledgers() {
   );
 
   const filteredEntries = React.useMemo(
-    () => applyFilterAndSort(allMappedEntries),
-    [allMappedEntries, applyFilterAndSort],
+    () => (isCorpusReady ? applyFilterAndSort(allMappedEntries) : allMappedEntries),
+    [allMappedEntries, applyFilterAndSort, isCorpusReady],
   );
 
   const effectivePageIndex = React.useMemo(() => {
-    if (!useClientCorpus) return pagination.pageIndex;
+    if (!isCorpusReady) return pagination.pageIndex;
     const maxPageIndex = Math.max(
       0,
       Math.ceil(filteredEntries.length / pagination.pageSize) - 1,
@@ -207,18 +208,18 @@ export function Ledgers() {
     return Math.min(pagination.pageIndex, maxPageIndex);
   }, [
     filteredEntries.length,
-    useClientCorpus,
+    isCorpusReady,
     pagination.pageIndex,
     pagination.pageSize,
   ]);
 
   const entries = React.useMemo(() => {
-    if (!useClientCorpus) return filteredEntries;
+    if (!isCorpusReady) return filteredEntries;
     const start = effectivePageIndex * pagination.pageSize;
     return filteredEntries.slice(start, start + pagination.pageSize);
   }, [
     filteredEntries,
-    useClientCorpus,
+    isCorpusReady,
     effectivePageIndex,
     pagination.pageSize,
   ]);
@@ -385,12 +386,16 @@ export function Ledgers() {
     [router, invoiceByOrderId],
   );
 
-  const totalCount = useClientCorpus
-    ? filteredEntries.length
-    : (data?.pagination.total ?? 0);
-  const pageCount = useClientCorpus
-    ? Math.max(1, Math.ceil(filteredEntries.length / pagination.pageSize))
-    : data?.pagination.pages;
+  const { totalCount, pageCount } = resolveTablePaginationCounts({
+    useClientCorpus,
+    isCorpusReady,
+    isClientFiltered: isTypeFiltered,
+    filteredLength: filteredEntries.length,
+    corpusTotal: corpusQuery.data?.pagination.total,
+    paginatedTotal: paginatedQuery.data?.pagination.total,
+    paginatedPages: paginatedQuery.data?.pagination.pages,
+    pageSize: pagination.pageSize,
+  });
   const showingFrom =
     entries.length === 0 ? 0 : effectivePageIndex * pagination.pageSize + 1;
   const showingTo = effectivePageIndex * pagination.pageSize + entries.length;

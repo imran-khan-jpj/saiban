@@ -54,6 +54,7 @@ import {
 import {
   parseTimestamp,
   resolveAdminTableState,
+  resolveTablePaginationCounts,
   sortRows,
 } from "@/lib/table-utils";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
@@ -135,11 +136,10 @@ export function Products() {
     useClientCorpus,
   );
 
-  const data = useClientCorpus
-    ? (corpusQuery.data ?? paginatedQuery.data)
-    : paginatedQuery.data;
+  const isCorpusReady = useClientCorpus && Boolean(corpusQuery.data);
+  const data = isCorpusReady ? corpusQuery.data : paginatedQuery.data;
   const isFetching = useClientCorpus
-    ? corpusQuery.isFetching
+    ? corpusQuery.isFetching || corpusQuery.isLoading
     : paginatedQuery.isFetching;
   const isError = useClientCorpus
     ? corpusQuery.isError && !data
@@ -169,6 +169,8 @@ export function Products() {
   );
 
   const filteredProducts = React.useMemo(() => {
+    if (!isCorpusReady) return allMappedProducts;
+
     const base = isClientExpiryFiltered
       ? allMappedProducts.filter((product) =>
           matchesExpiryFilter(product.expiry, expiryFilter),
@@ -195,15 +197,21 @@ export function Products() {
           return null;
       }
     });
-  }, [allMappedProducts, expiryFilter, isClientExpiryFiltered, sorting]);
+  }, [
+    allMappedProducts,
+    expiryFilter,
+    isClientExpiryFiltered,
+    isCorpusReady,
+    sorting,
+  ]);
 
   const products = React.useMemo(() => {
-    if (!useClientCorpus) return filteredProducts;
+    if (!isCorpusReady) return filteredProducts;
     const start = pagination.pageIndex * pagination.pageSize;
     return filteredProducts.slice(start, start + pagination.pageSize);
   }, [
     filteredProducts,
-    useClientCorpus,
+    isCorpusReady,
     pagination.pageIndex,
     pagination.pageSize,
   ]);
@@ -226,7 +234,7 @@ export function Products() {
       {
         accessorKey: "name",
         header: "Product",
-        size: 220,
+        size: 188,
         enableSorting: false,
         cell: ({ row }) => {
           const productName = formatProductName(row.original.name);
@@ -254,7 +262,7 @@ export function Products() {
       {
         accessorKey: "formulation",
         header: "Formulation",
-        size: 105,
+        size: 94,
         enableSorting: false,
         cell: ({ row }) => (
           <Badge
@@ -270,7 +278,7 @@ export function Products() {
         header: ({ column }) => (
           <SortableHeader column={column} label="Stock" />
         ),
-        size: 140,
+        size: 124,
         cell: ({ row }) => (
           <StockIndicator
             quantity={row.original.quantityInStock}
@@ -283,7 +291,7 @@ export function Products() {
         header: ({ column }) => (
           <SortableHeader column={column} label="Cost" align="right" />
         ),
-        size: 95,
+        size: 86,
         cell: ({ row }) => {
           const cost = parseCurrency(row.original.purchasePrice);
           return (
@@ -298,7 +306,7 @@ export function Products() {
         header: ({ column }) => (
           <SortableHeader column={column} label="Sale price" align="right" />
         ),
-        size: 120,
+        size: 108,
         cell: ({ row }) => {
           const cost = parseCurrency(row.original.purchasePrice);
           const margin =
@@ -330,7 +338,7 @@ export function Products() {
         header: ({ column }) => (
           <SortableHeader column={column} label="Expiry" />
         ),
-        size: 140,
+        size: 122,
         cell: ({ row }) => <ExpiryBadge expiry={row.original.expiry} />,
       },
       {
@@ -338,9 +346,9 @@ export function Products() {
         header: ({ column }) => (
           <SortableHeader column={column} label="Added" />
         ),
-        size: 100,
+        size: 112,
         cell: ({ row }) => (
-          <div className="text-xs text-muted-foreground tabular-nums">
+          <div className="whitespace-nowrap pr-2 text-xs text-muted-foreground tabular-nums">
             {formatDate(row.original.createdAt)}
           </div>
         ),
@@ -348,7 +356,7 @@ export function Products() {
       {
         id: "actions",
         header: () => <div className="text-right">Actions</div>,
-        size: 72,
+        size: 68,
         enableSorting: false,
         cell: ({ row }) => (
           <div className="flex justify-end">
@@ -407,12 +415,16 @@ export function Products() {
     });
   };
 
-  const totalCount = useClientCorpus
-    ? filteredProducts.length
-    : (data?.pagination.total ?? 0);
-  const pageCount = useClientCorpus
-    ? Math.max(1, Math.ceil(filteredProducts.length / pagination.pageSize))
-    : data?.pagination.pages;
+  const { totalCount, pageCount } = resolveTablePaginationCounts({
+    useClientCorpus,
+    isCorpusReady,
+    isClientFiltered: isClientExpiryFiltered,
+    filteredLength: filteredProducts.length,
+    corpusTotal: corpusQuery.data?.pagination.total,
+    paginatedTotal: paginatedQuery.data?.pagination.total,
+    paginatedPages: paginatedQuery.data?.pagination.pages,
+    pageSize: pagination.pageSize,
+  });
   const showingFrom =
     products.length === 0 ? 0 : pagination.pageIndex * pagination.pageSize + 1;
   const showingTo = pagination.pageIndex * pagination.pageSize + products.length;

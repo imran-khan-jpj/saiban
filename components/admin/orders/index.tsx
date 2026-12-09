@@ -50,6 +50,7 @@ import {
   parseTimestamp,
   resolveAdminTableState,
   resolveOrderDateRange,
+  resolveTablePaginationCounts,
   sortRows,
   type OrderDatePreset,
 } from "@/lib/table-utils";
@@ -126,11 +127,10 @@ export function Orders() {
     useClientCorpus,
   );
 
-  const data = useClientCorpus
-    ? (searchQuery.data ?? paginatedQuery.data)
-    : paginatedQuery.data;
+  const isCorpusReady = useClientCorpus && Boolean(searchQuery.data);
+  const data = isCorpusReady ? searchQuery.data : paginatedQuery.data;
   const isFetching = useClientCorpus
-    ? searchQuery.isFetching
+    ? searchQuery.isFetching || searchQuery.isLoading
     : paginatedQuery.isFetching;
   const isError = useClientCorpus
     ? searchQuery.isError && !data
@@ -151,6 +151,7 @@ export function Orders() {
   );
 
   const filteredOrders = React.useMemo(() => {
+    if (!isCorpusReady) return allMappedOrders;
     let result = allMappedOrders;
     if (isClientSearchFiltered) {
       result = result.filter((order) =>
@@ -179,6 +180,7 @@ export function Orders() {
     return result;
   }, [
     allMappedOrders,
+    isCorpusReady,
     isClientSearchFiltered,
     normalizedSearch,
     isDateFiltered,
@@ -187,7 +189,7 @@ export function Orders() {
   ]);
 
   const effectivePageIndex = React.useMemo(() => {
-    if (!useClientCorpus) return pagination.pageIndex;
+    if (!isCorpusReady) return pagination.pageIndex;
     const maxPageIndex = Math.max(
       0,
       Math.ceil(filteredOrders.length / pagination.pageSize) - 1,
@@ -195,19 +197,19 @@ export function Orders() {
     return Math.min(pagination.pageIndex, maxPageIndex);
   }, [
     filteredOrders.length,
-    useClientCorpus,
+    isCorpusReady,
     pagination.pageIndex,
     pagination.pageSize,
   ]);
 
   const orders = React.useMemo(() => {
-    if (!useClientCorpus) return filteredOrders;
+    if (!isCorpusReady) return filteredOrders;
     const start = effectivePageIndex * pagination.pageSize;
     return filteredOrders.slice(start, start + pagination.pageSize);
   }, [
     effectivePageIndex,
     filteredOrders,
-    useClientCorpus,
+    isCorpusReady,
     pagination.pageSize,
   ]);
 
@@ -264,7 +266,7 @@ export function Orders() {
       {
         accessorKey: "invoiceNumber",
         header: "Invoice #",
-        size: 155,
+        size: 140,
         enableSorting: false,
         cell: ({ row }) => {
           const invoiceLabel = formatOrderIdentifier(row.original);
@@ -283,7 +285,7 @@ export function Orders() {
       {
         accessorKey: "customerId",
         header: "Customer",
-        size: 240,
+        size: 192,
         enableSorting: false,
         cell: ({ row }) => {
           const c = row.original.customerId;
@@ -331,7 +333,7 @@ export function Orders() {
         header: ({ column }) => (
           <SortableHeader column={column} label="Items" align="center" />
         ),
-        size: 76,
+        size: 70,
         cell: ({ row }) => (
           <div className="text-center text-sm tabular-nums text-muted-foreground">
             {row.original.items.length}
@@ -348,7 +350,7 @@ export function Orders() {
             className="pr-3"
           />
         ),
-        size: 130,
+        size: 118,
         cell: ({ row }) => (
           <div className="text-right pr-3 text-sm font-semibold tabular-nums tracking-tight">
             {formatCurrency(row.original.grandTotal)}
@@ -358,7 +360,7 @@ export function Orders() {
       {
         accessorKey: "status",
         header: "Status",
-        size: 210,
+        size: 186,
         enableSorting: false,
         cell: ({ row }) => {
           const isPending = row.original.status === "pending";
@@ -377,9 +379,9 @@ export function Orders() {
       {
         accessorKey: "createdAt",
         header: ({ column }) => <SortableHeader column={column} label="Date" />,
-        size: 110,
+        size: 112,
         cell: ({ row }) => (
-          <div className="text-xs text-muted-foreground tabular-nums">
+          <div className="whitespace-nowrap pr-2 text-xs text-muted-foreground tabular-nums">
             {formatDate(row.original.createdAt)}
           </div>
         ),
@@ -387,7 +389,7 @@ export function Orders() {
       {
         id: "actions",
         header: () => <div className="text-right">Actions</div>,
-        size: 72,
+        size: 68,
         enableSorting: false,
         cell: ({ row }) => (
           <div className="flex justify-end">
@@ -461,12 +463,16 @@ export function Orders() {
     );
   };
 
-  const totalCount = useClientCorpus
-    ? filteredOrders.length
-    : (data?.pagination.total ?? 0);
-  const pageCount = useClientCorpus
-    ? Math.max(1, Math.ceil(filteredOrders.length / pagination.pageSize))
-    : data?.pagination.pages;
+  const { totalCount, pageCount } = resolveTablePaginationCounts({
+    useClientCorpus,
+    isCorpusReady,
+    isClientFiltered: isClientSearchFiltered || isDateFiltered,
+    filteredLength: filteredOrders.length,
+    corpusTotal: searchQuery.data?.pagination.total,
+    paginatedTotal: paginatedQuery.data?.pagination.total,
+    paginatedPages: paginatedQuery.data?.pagination.pages,
+    pageSize: pagination.pageSize,
+  });
   const showingFrom =
     orders.length === 0 ? 0 : effectivePageIndex * pagination.pageSize + 1;
   const showingTo = effectivePageIndex * pagination.pageSize + orders.length;

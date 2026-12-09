@@ -41,7 +41,7 @@ export interface GetAllCustomersResponse {
 export type CustomersListSort = "name" | "recent";
 
 const CORPUS_PAGE_SIZE = 100;
-const MAX_CORPUS_PAGES = 10;
+const MAX_CORPUS_PAGES = 25;
 
 async function fetchCustomersPage(
   page: number,

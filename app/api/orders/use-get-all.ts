@@ -106,7 +106,7 @@ export interface GetAllOrdersResponse {
 }
 
 const SEARCH_PAGE_SIZE = 100;
-const MAX_SEARCH_PAGES = 10;
+const MAX_SEARCH_PAGES = 25;
 
 async function fetchOrdersPage(
   page: number,

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  getSignedLedgerAmount,
   isDateRangeActive,
   matchesCustomerSearch,
   matchesLedgerTransactionType,
@@ -7,6 +8,7 @@ import {
   parseTimestamp,
   resolveAdminTableState,
   resolveOrderDateRange,
+  resolveTablePaginationCounts,
   sortRows,
 } from "@/lib/table-utils";
 
@@ -267,5 +269,81 @@ describe("resolveAdminTableState", () => {
         rowCount: 10,
       }),
     ).toBe("ready");
+  });
+});
+
+describe("getSignedLedgerAmount", () => {
+  it("returns negative values for debits and positive values for credits", () => {
+    expect(getSignedLedgerAmount({ entryType: "debit", amount: 900 })).toBe(
+      -900,
+    );
+    expect(getSignedLedgerAmount({ entryType: "credit", amount: 1000 })).toBe(
+      1000,
+    );
+    expect(
+      getSignedLedgerAmount({ entryType: "debit", amount: "10,875.00" }),
+    ).toBe(-10875);
+  });
+
+  it("sorts ledger rows in true signed ascending and descending order", () => {
+    const entries = [
+      { id: "d1", entryType: "debit", amount: 900 },
+      { id: "c1", entryType: "credit", amount: 1000 },
+      { id: "d2", entryType: "debit", amount: 10875 },
+      { id: "c2", entryType: "credit", amount: 5000 },
+    ];
+
+    const asc = sortRows(entries, [{ id: "amount", desc: false }], (e) =>
+      getSignedLedgerAmount(e),
+    );
+    expect(asc.map((e) => e.id)).toEqual(["d2", "d1", "c1", "c2"]);
+
+    const desc = sortRows(entries, [{ id: "amount", desc: true }], (e) =>
+      getSignedLedgerAmount(e),
+    );
+    expect(desc.map((e) => e.id)).toEqual(["c2", "c1", "d1", "d2"]);
+  });
+});
+
+describe("resolveTablePaginationCounts", () => {
+  it("preserves server pagination totals while corpus is still loading", () => {
+    const result = resolveTablePaginationCounts({
+      useClientCorpus: true,
+      isCorpusReady: false,
+      isClientFiltered: false,
+      filteredLength: 10,
+      corpusTotal: undefined,
+      paginatedTotal: 317,
+      paginatedPages: 32,
+      pageSize: 10,
+    });
+
+    expect(result).toEqual({ totalCount: 317, pageCount: 32 });
+  });
+
+  it("uses full corpus counts once corpus is ready", () => {
+    const sortedOnly = resolveTablePaginationCounts({
+      useClientCorpus: true,
+      isCorpusReady: true,
+      isClientFiltered: false,
+      filteredLength: 317,
+      corpusTotal: 317,
+      paginatedTotal: 317,
+      paginatedPages: 32,
+      pageSize: 10,
+    });
+    expect(sortedOnly).toEqual({ totalCount: 317, pageCount: 32 });
+
+    const filtered = resolveTablePaginationCounts({
+      useClientCorpus: true,
+      isCorpusReady: true,
+      isClientFiltered: true,
+      filteredLength: 24,
+      corpusTotal: 317,
+      paginatedTotal: 317,
+      paginatedPages: 32,
+      pageSize: 10,
+    });
+    expect(filtered).toEqual({ totalCount: 24, pageCount: 3 });
   });
 });
