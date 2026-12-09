@@ -31,7 +31,6 @@ export const Login = () => {
     formState: { errors },
   } = useForm<LoginFormData>({
     resolver: zodResolver(loginSchema),
-    // defaultValues: { email: "admin@saiban.com", password: "Admin@123" },
   });
 
   const onSubmit = (data: LoginFormData) => {
@@ -103,16 +102,6 @@ export const Login = () => {
             <Button type="submit" className="w-full" disabled={isPending}>
               {isPending ? "Signing in..." : "Sign in"}
             </Button>
-          </div>
-
-          <div className="text-center text-sm text-muted-foreground">
-            Don&apos;t have an account?{" "}
-            <Link
-              href="/register"
-              className="font-medium text-primary hover:text-primary/80"
-            >
-              Create account
-            </Link>
           </div>
         </form>
       </div>

@@ -1,5 +1,15 @@
-import { Register } from "@/components/auth/register";
+import { redirect } from "next/navigation";
 
-export default function RegisterPage() {
+import { Register } from "@/components/auth/register";
+import { verifyServerAdminSession } from "@/lib/server-security";
+
+export const dynamic = "force-dynamic";
+
+export default async function RegisterPage() {
+  const adminUser = await verifyServerAdminSession();
+  if (!adminUser) {
+    redirect("/login");
+  }
+
   return <Register />;
 }

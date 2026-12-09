@@ -2,12 +2,31 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
 import { ADMIN_HOME_PATH, normalizeAdminPath } from "@/lib/admin-routes";
+import { AUTH_COOKIE_NAME } from "@/lib/auth-cookie";
 
-const PUBLIC_PAGES_WHEN_AUTHENTICATED = ["/login", "/register", "/forgot-password"];
+const PUBLIC_PAGES_WHEN_AUTHENTICATED = ["/login", "/forgot-password"];
 
 export function proxy(request: NextRequest) {
-  const authToken = request.cookies.get("auth-token")?.value;
-  const { pathname } = request.nextUrl;
+  const authToken = request.cookies.get(AUTH_COOKIE_NAME)?.value;
+  const { pathname, searchParams } = request.nextUrl;
+
+  if (pathname === "/login" && searchParams.get("expired") === "1") {
+    const response = NextResponse.next();
+    if (authToken) {
+      response.cookies.set(AUTH_COOKIE_NAME, "", {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "lax",
+        path: "/",
+        maxAge: 0,
+      });
+    }
+    return response;
+  }
+
+  if (pathname === "/register" && !authToken) {
+    return NextResponse.redirect(new URL("/login", request.url));
+  }
 
   if (pathname.startsWith("/admin")) {
     if (!authToken) {
