@@ -104,7 +104,7 @@ export function GeneratePDF({
     return (
       <PdfDownloadButton
         order={order}
-        customNote={customNote || defaultNote}
+        customNote={customNote ?? defaultNote}
         fileName={fileName}
       />
     );
