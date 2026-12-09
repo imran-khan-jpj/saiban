@@ -46,6 +46,19 @@ describe("escapeCsvCell", () => {
     expect(escapeCsvCell('say "hi"')).toBe('"say ""hi"""');
     expect(escapeCsvCell("line1\nline2")).toBe('"line1\nline2"');
   });
+
+  it("neutralizes spreadsheet formula prefixes on string cells while preserving signed numbers when allowed", () => {
+    expect(escapeCsvCell("=SUM(A1:A5)")).toBe("'=SUM(A1:A5)");
+    expect(escapeCsvCell("+1+1")).toBe("'+1+1");
+    expect(escapeCsvCell("-2+3")).toBe("'-2+3");
+    expect(escapeCsvCell("@HYPERLINK")).toBe("'@HYPERLINK");
+    expect(escapeCsvCell("\t=1+1")).toBe("'\t=1+1");
+    expect(escapeCsvCell("-2500.00")).toBe("'-2500.00");
+    expect(escapeCsvCell("-2500.00", { allowSignedNumber: true })).toBe(
+      "-2500.00",
+    );
+    expect(escapeCsvCell(-2500)).toBe("-2500");
+  });
 });
 
 describe("buildLedgerCsv", () => {
