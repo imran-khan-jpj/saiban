@@ -6,14 +6,17 @@ import { cn } from "@/lib/utils";
 
 interface ExpiryBadgeProps {
   expiry?: string | null;
-  /** Compact inline layout for dropdown options (hides date when valid/empty). */
+  /** Compact inline layout for dropdown options and combobox triggers. */
   compact?: boolean;
+  /** When `compact` is true, also render valid (>90d) expiry dates as `Exp: <date>`. */
+  showValidDate?: boolean;
   className?: string;
 }
 
 export function ExpiryBadge({
   expiry,
   compact = false,
+  showValidDate = false,
   className,
 }: ExpiryBadgeProps) {
   const { status, displayDate } = classifyExpiry(expiry);
@@ -92,7 +95,19 @@ export function ExpiryBadge({
   }
 
   // valid (> 90 days)
-  if (compact) return null;
+  if (compact) {
+    if (!showValidDate || !displayDate) return null;
+    return (
+      <span
+        className={cn(
+          "whitespace-nowrap text-[11px] text-muted-foreground tabular-nums",
+          className,
+        )}
+      >
+        Exp: {displayDate}
+      </span>
+    );
+  }
   return (
     <span
       className={cn("text-xs text-muted-foreground tabular-nums", className)}

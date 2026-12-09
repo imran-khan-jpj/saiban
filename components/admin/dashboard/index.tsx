@@ -2,7 +2,10 @@
 
 import * as React from "react";
 import { useDashboardMetrics } from "@/app/api/dashboard/use-dashboard-metrics";
-import { useGetAllProducts } from "@/app/api/products/use-get-all";
+import {
+  useGetAllProducts,
+  useGetAllProductsCorpus,
+} from "@/app/api/products/use-get-all";
 import { useGetAllOrders } from "@/app/api/orders/use-get-all";
 import { useApp } from "@/providers/app-provider";
 import { ADMIN_ROUTES } from "@/lib/admin-routes";
@@ -39,7 +42,7 @@ export function Dashboard() {
     undefined,
     "out_of_stock",
   );
-  const { data: allProductsData } = useGetAllProducts(1, 500);
+  const { data: allProductsData } = useGetAllProductsCorpus();
   const { data: pendingOrdersData } = useGetAllOrders(
     1,
     1,

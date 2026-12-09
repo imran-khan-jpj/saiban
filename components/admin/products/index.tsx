@@ -30,6 +30,7 @@ import { toast } from "sonner";
 import { DataTable } from "@/components/data-table";
 import {
   useGetAllProducts,
+  useGetAllProductsCorpus,
   Product,
 } from "@/app/api/products/use-get-all";
 import { useGetProductById } from "@/app/api/products/use-get-by-id";
@@ -112,12 +113,34 @@ export function Products() {
   >(null);
 
   const isClientExpiryFiltered = expiryFilter !== "all";
-  const { data, isLoading, isFetching, isError, error } = useGetAllProducts(
-    isClientExpiryFiltered ? 1 : pagination.pageIndex + 1,
-    isClientExpiryFiltered ? 500 : pagination.pageSize,
+  const paginatedQuery = useGetAllProducts(
+    pagination.pageIndex + 1,
+    pagination.pageSize,
     debouncedSearch || undefined,
     stockStatus || undefined,
+    { enabled: !isClientExpiryFiltered },
   );
+  const corpusQuery = useGetAllProductsCorpus(
+    debouncedSearch || undefined,
+    stockStatus || undefined,
+    isClientExpiryFiltered,
+  );
+
+  const data = isClientExpiryFiltered
+    ? (corpusQuery.data ?? paginatedQuery.data)
+    : paginatedQuery.data;
+  const isFetching = isClientExpiryFiltered
+    ? corpusQuery.isFetching
+    : paginatedQuery.isFetching;
+  const isError = isClientExpiryFiltered
+    ? corpusQuery.isError && !data
+    : paginatedQuery.isError;
+  const error = isClientExpiryFiltered
+    ? corpusQuery.error
+    : paginatedQuery.error;
+  const isLoading = isClientExpiryFiltered
+    ? corpusQuery.isLoading && !data
+    : paginatedQuery.isLoading;
 
   const createProduct = useCreateProduct();
   const updateProduct = useUpdateProduct();

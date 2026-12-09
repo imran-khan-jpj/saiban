@@ -722,6 +722,7 @@ export function OrderForm({
                                                 <ExpiryBadge
                                                   expiry={product.expiry}
                                                   compact
+                                                  showValidDate
                                                   className="shrink-0"
                                                 />
                                               </div>
