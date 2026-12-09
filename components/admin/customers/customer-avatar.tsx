@@ -1,10 +1,15 @@
 "use client";
 
 import { cn } from "@/lib/utils";
+import {
+  getCustomerInitials,
+  mapCustomerToBusinessFields,
+} from "@/lib/customer-utils";
 
 interface CustomerAvatarProps {
   firstName: string;
   lastName?: string;
+  city?: string;
   size?: "sm" | "md" | "lg";
   className?: string;
 }
@@ -35,22 +40,15 @@ function hashString(s: string): number {
   return Math.abs(h);
 }
 
-function getInitials(firstName: string, lastName?: string): string {
-  const f = (firstName || "").trim();
-  const l = (lastName || "").trim();
-  if (f && l) return `${f[0]}${l[0]}`.toUpperCase();
-  if (f.length >= 2) return f.slice(0, 2).toUpperCase();
-  if (f.length === 1) return f.toUpperCase();
-  return "?";
-}
-
 export function CustomerAvatar({
   firstName,
   lastName,
+  city,
   size = "md",
   className,
 }: CustomerAvatarProps) {
-  const seed = `${firstName}-${lastName ?? ""}`;
+  const mapped = mapCustomerToBusinessFields({ firstName, lastName, city });
+  const seed = mapped.businessName || `${firstName}-${lastName ?? ""}`;
   const color = PALETTE[hashString(seed) % PALETTE.length];
 
   return (
@@ -63,7 +61,7 @@ export function CustomerAvatar({
       )}
       aria-hidden
     >
-      {getInitials(firstName, lastName)}
+      {getCustomerInitials({ firstName, lastName, city })}
     </div>
   );
 }

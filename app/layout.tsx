@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 
-import { Roboto } from "next/font/google";
+import { Noto_Nastaliq_Urdu, Roboto } from "next/font/google";
 import { QueryProvider } from "@/providers/query-client-provider";
 import { AppProvider } from "@/providers/app-provider";
 import NextTopLoader from "nextjs-toploader";
@@ -12,6 +12,13 @@ const roboto = Roboto({
   subsets: ["latin"],
   display: "swap",
   variable: "--font-roboto",
+});
+
+const notoNastaliqUrdu = Noto_Nastaliq_Urdu({
+  weight: ["400", "500", "600", "700"],
+  subsets: ["arabic"],
+  display: "swap",
+  variable: "--font-noto-urdu",
 });
 
 export const metadata: Metadata = {
@@ -25,7 +32,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={roboto.variable}>
+    <html lang="en" className={`${roboto.variable} ${notoNastaliqUrdu.variable}`}>
       <body className="font-sans antialiased">
         <NextTopLoader
           color="oklch(0.205 0 0)"

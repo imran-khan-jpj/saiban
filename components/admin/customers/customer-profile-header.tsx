@@ -1,17 +1,19 @@
 "use client";
 
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import {
-  IconArrowLeft,
   IconCash,
   IconMail,
   IconMapPin,
   IconPencil,
   IconPhone,
   IconScale,
+  IconUser,
 } from "@tabler/icons-react";
 import { Button } from "@/components/ui/button";
+import { AdminDetailBreadcrumb } from "@/components/admin/shared/detail-breadcrumb";
+import { resolveCustomerDetailNav } from "@/lib/admin-navigation";
+import { mapCustomerToBusinessFields } from "@/lib/customer-utils";
 import { CustomerAvatar } from "./customer-avatar";
 
 interface CustomerProfileHeaderProps {
@@ -39,39 +41,44 @@ export function CustomerProfileHeader({
   onAdjustBalance,
   onRecordPayment,
 }: CustomerProfileHeaderProps) {
-  const router = useRouter();
-  const fullName = `${firstName} ${lastName ?? ""}`.trim();
-  const address = [streetAddress, city, state].filter(Boolean).join(", ");
+  const searchParams = useSearchParams();
+  const mapped = mapCustomerToBusinessFields({ firstName, lastName, city });
+  const displayName = mapped.businessName || firstName;
+  const address = [streetAddress, mapped.city || city, state]
+    .filter(Boolean)
+    .join(", ");
+  const nav = resolveCustomerDetailNav(searchParams, displayName);
 
   return (
     <div className="flex flex-col gap-5">
-      <Link
-        href="/admin/customers"
-        className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
-        onClick={(e) => {
-          e.preventDefault();
-          router.push("/admin/customers");
-        }}
-      >
-        <IconArrowLeft className="h-3.5 w-3.5" />
-        All customers
-      </Link>
+      <AdminDetailBreadcrumb
+        backHref={nav.backHref}
+        backLabel={nav.backLabel}
+        breadcrumbs={nav.breadcrumbs}
+      />
 
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex flex-1 items-start gap-4 min-w-0">
           <CustomerAvatar
             firstName={firstName}
             lastName={lastName}
+            city={city}
             size="lg"
           />
           <div className="min-w-0">
             <h1
               className="text-2xl font-semibold tracking-tight text-foreground truncate"
-              title={fullName}
+              title={displayName}
             >
-              {fullName}
+              {displayName}
             </h1>
             <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm text-muted-foreground">
+              {mapped.contactPerson && (
+                <span className="inline-flex items-center gap-1.5">
+                  <IconUser className="h-3.5 w-3.5" />
+                  {mapped.contactPerson}
+                </span>
+              )}
               {phoneNumber && (
                 <a
                   href={`tel:${phoneNumber}`}

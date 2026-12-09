@@ -5,6 +5,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { Button } from "@/components/ui/button";
+import { DialogBody, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
@@ -256,8 +257,12 @@ export function ProductForm({
   };
 
   return (
-    <form onSubmit={handleSubmit(handleFormSubmit)} className="space-y-6">
-      {/* Basic info */}
+    <form
+      onSubmit={handleSubmit(handleFormSubmit)}
+      className="flex min-h-0 flex-1 flex-col overflow-hidden"
+    >
+      <DialogBody className="space-y-6">
+        {/* Basic info */}
       <Section
         title="Basic information"
         description="What this product is and how it's described to customers."
@@ -297,7 +302,9 @@ export function ProductForm({
             <Input
               id="descriptionUrdu"
               dir="rtl"
+              lang="ur"
               placeholder="درد کی دوا بڑوں اور بچوں کے لیے"
+              className="h-10 font-urdu text-right leading-loose"
               error={!!errors.descriptionUrdu}
               {...register("descriptionUrdu")}
             />
@@ -590,7 +597,9 @@ export function ProductForm({
         </div>
       </Section>
 
-      <div className="flex justify-end gap-2 border-t pt-4">
+      </DialogBody>
+
+      <DialogFooter>
         <Button
           type="button"
           variant="outline"
@@ -609,7 +618,7 @@ export function ProductForm({
             <span>{product ? "Save changes" : "Create product"}</span>
           )}
         </Button>
-      </div>
+      </DialogFooter>
     </form>
   );
 }

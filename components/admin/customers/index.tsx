@@ -44,6 +44,7 @@ import { useCreateCustomer } from "@/app/api/customers/use-create";
 import { useUpdateCustomer } from "@/app/api/customers/use-update";
 import { useDeleteCustomer } from "@/app/api/customers/use-delete";
 import { formatCurrency, formatDate } from "@/lib/utils";
+import { mapCustomerToBusinessFields } from "@/lib/customer-utils";
 import {
   matchesCustomerSearch,
   parseTimestamp,
@@ -247,10 +248,18 @@ export function Customers() {
         enableSorting: false,
         cell: ({ row }) => {
           const c = row.original;
-          const fullName = `${c.firstName} ${c.lastName ?? ""}`.trim();
+          const mapped = mapCustomerToBusinessFields(c);
+          const displayName = mapped.businessName || c.firstName;
+          const subtitle = [mapped.contactPerson, c.email]
+            .filter(Boolean)
+            .join(" · ");
           return (
             <div className="flex items-center gap-3 min-w-0 overflow-hidden">
-              <CustomerAvatar firstName={c.firstName} lastName={c.lastName} />
+              <CustomerAvatar
+                firstName={c.firstName}
+                lastName={c.lastName}
+                city={c.city}
+              />
               <div className="min-w-0 flex-1">
                 <TooltipProvider delayDuration={300}>
                   <Tooltip>
@@ -259,17 +268,17 @@ export function Customers() {
                         onClick={() => handleView(c._id)}
                         className="block w-full text-left truncate text-sm font-semibold text-foreground hover:underline underline-offset-4"
                       >
-                        {fullName}
+                        {displayName}
                       </button>
                     </TooltipTrigger>
                     <TooltipContent className="max-w-[320px]">
-                      {fullName}
+                      {displayName}
                     </TooltipContent>
                   </Tooltip>
                 </TooltipProvider>
-                {c.email && (
+                {subtitle && (
                   <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                    {c.email}
+                    {subtitle}
                   </p>
                 )}
               </div>
@@ -306,7 +315,8 @@ export function Customers() {
         enableSorting: false,
         cell: ({ row }) => {
           const c = row.original;
-          const address = [c.streetAddress, c.city, c.state]
+          const mapped = mapCustomerToBusinessFields(c);
+          const address = [c.streetAddress, mapped.city || c.city, c.state]
             .filter(Boolean)
             .join(", ")
             .trim();
@@ -499,7 +509,15 @@ export function Customers() {
               Add customer
             </Button>
           </DialogTrigger>
-          <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogContent
+            className="max-w-2xl"
+            onOpenAutoFocus={(event) => {
+              if (editingCustomer) {
+                event.preventDefault();
+                (event.currentTarget as HTMLElement | null)?.focus();
+              }
+            }}
+          >
             <DialogHeader>
               <DialogTitle>
                 {editingCustomer ? "Edit customer" : "Add new customer"}
