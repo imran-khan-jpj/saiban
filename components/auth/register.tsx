@@ -10,6 +10,9 @@ import { useRegister } from "@/app/api/auth/use-register";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 import { ADMIN_HOME_PATH } from "@/lib/admin-routes";
+import { FORBIDDEN_ERROR_MESSAGE } from "@/lib/api-error";
+import { isAdminRole } from "@/lib/user";
+import { useApp } from "@/providers/app-provider";
 import Link from "next/link";
 
 const registerSchema = z
@@ -28,6 +31,7 @@ type RegisterFormData = z.infer<typeof registerSchema>;
 
 export const Register = () => {
   const router = useRouter();
+  const { user } = useApp();
   const { mutate, isPending } = useRegister();
 
   const {
@@ -37,6 +41,24 @@ export const Register = () => {
   } = useForm<RegisterFormData>({
     resolver: zodResolver(registerSchema),
   });
+
+  if (user && !isAdminRole(user.role)) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
+        <div className="max-w-md w-full space-y-4 p-8 bg-white rounded-lg shadow-md text-center">
+          <h2 className="text-xl font-semibold text-gray-900">
+            {FORBIDDEN_ERROR_MESSAGE}
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            Only administrators can register new accounts.
+          </p>
+          <Button asChild className="w-full">
+            <Link href={ADMIN_HOME_PATH}>Return to dashboard</Link>
+          </Button>
+        </div>
+      </div>
+    );
+  }
 
   const onSubmit = (data: RegisterFormData) => {
     mutate(

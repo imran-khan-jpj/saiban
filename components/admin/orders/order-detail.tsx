@@ -22,6 +22,7 @@ import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 
 import { useGetOrderById } from "@/app/api/orders/use-get-by-id";
+import { ApiError } from "@/app/api/api-callers/client";
 import { useRecordPayment } from "@/app/api/customers/use-record-payment";
 import { GeneratePDF } from "@/components/orders/generate-pdf";
 import { InvoicePrintPreviewDialog } from "@/components/orders/invoice-print-preview-dialog";
@@ -114,7 +115,10 @@ export function OrderDetail({ orderId }: OrderDetailProps) {
   const { data: order, isLoading, isError } = useGetOrderById(orderId);
   const recordPayment = useRecordPayment();
 
-  const handleRecordPayment = (data: PaymentFormOutput) => {
+  const handleRecordPayment = (
+    data: PaymentFormOutput,
+    callbacks?: { onSuccess?: () => void },
+  ) => {
     if (!order) return;
     recordPayment.mutate(
       {
@@ -123,14 +127,20 @@ export function OrderDetail({ orderId }: OrderDetailProps) {
         amount: data.amount,
         paymentMethod: data.paymentMethod,
         note: data.note,
+        idempotencyKey: data.idempotencyKey,
       },
       {
         onSuccess: () => {
+          callbacks?.onSuccess?.();
           toast.success("Payment recorded");
           setIsPaymentDialogOpen(false);
           queryClient.invalidateQueries({ queryKey: ["order", orderId] });
         },
         onError: (err) => {
+          if (err instanceof ApiError && (err.isConflict || err.isForbidden)) {
+            toast.error(err.message);
+            return;
+          }
           toast.error(`Failed to record payment: ${err.message}`);
         },
       },

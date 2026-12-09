@@ -14,6 +14,7 @@ export const NO_STORE_HEADERS: Record<string, string> = {
 };
 
 export function getApiUrl(): string | undefined {
+  // TODO(L-3): Remove NEXT_PUBLIC_API_URL fallback once API_URL is confirmed set in Vercel and local .env
   return process.env.API_URL ?? process.env.NEXT_PUBLIC_API_URL;
 }
 

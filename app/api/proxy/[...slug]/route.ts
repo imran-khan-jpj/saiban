@@ -130,6 +130,10 @@ async function forward(
       headers.set(key, value);
     }
   });
+  const idempotencyKey = request.headers.get("idempotency-key");
+  if (idempotencyKey) {
+    headers.set("Idempotency-Key", idempotencyKey);
+  }
   headers.set("Authorization", `Bearer ${token}`);
 
   const method = request.method.toUpperCase();
@@ -167,6 +171,10 @@ async function forward(
       responseHeaders.set(key, value);
     }
   });
+  const idempotencyReplayed = upstream.headers.get("idempotency-replayed");
+  if (idempotencyReplayed) {
+    responseHeaders.set("Idempotency-Replayed", idempotencyReplayed);
+  }
   for (const [key, value] of Object.entries(NO_STORE_HEADERS)) {
     responseHeaders.set(key, value);
   }

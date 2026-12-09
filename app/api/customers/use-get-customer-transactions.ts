@@ -1,5 +1,6 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { getClient } from "../api-callers/client";
+import { clampPageLimit } from "@/lib/table-utils";
 
 export interface CustomerTransaction {
   _id: string;
@@ -32,11 +33,12 @@ export const useGetCustomerTransactions = (
   page: number = 1,
   limit: number = 10,
 ) => {
+  const safeLimit = clampPageLimit(limit);
   return useQuery<GetCustomerTransactionsResponse>({
-    queryKey: ["customer-transactions", customerId, page, limit],
+    queryKey: ["customer-transactions", customerId, page, safeLimit],
     queryFn: async () => {
       const response = await getClient<GetCustomerTransactionsResponse>({
-        url: `/api/customers/${customerId}/transactions?page=${page}&limit=${limit}`,
+        url: `/api/customers/${customerId}/transactions?page=${page}&limit=${safeLimit}`,
       });
       return response;
     },

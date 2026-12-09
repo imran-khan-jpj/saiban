@@ -1,5 +1,6 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { getClient } from "../api-callers/client";
+import { clampPageLimit } from "@/lib/table-utils";
 import type { CurrencyAmount } from "@/lib/utils";
 
 export interface CustomerBalanceSummary {
@@ -49,11 +50,12 @@ async function fetchCustomersPage(
   search?: string,
   sort?: CustomersListSort,
 ): Promise<GetAllCustomersResponse> {
+  const safeLimit = clampPageLimit(limit);
   const searchParam = search ? `&search=${encodeURIComponent(search)}` : "";
   const sortParam =
     sort === "recent" || sort === "name" ? `&sort=${sort}` : "";
   return getClient<GetAllCustomersResponse>({
-    url: `/api/customers?page=${page}&limit=${limit}${searchParam}${sortParam}`,
+    url: `/api/customers?page=${page}&limit=${safeLimit}${searchParam}${sortParam}`,
   });
 }
 
@@ -64,10 +66,11 @@ export const useGetAllCustomers = (
   sort?: CustomersListSort,
   options?: { enabled?: boolean },
 ) => {
+  const safeLimit = clampPageLimit(limit);
   return useQuery<GetAllCustomersResponse>({
-    queryKey: ["customers", page, limit, search, sort],
+    queryKey: ["customers", page, safeLimit, search, sort],
     enabled: options?.enabled ?? true,
-    queryFn: () => fetchCustomersPage(page, limit, search, sort),
+    queryFn: () => fetchCustomersPage(page, safeLimit, search, sort),
     placeholderData: keepPreviousData,
   });
 };

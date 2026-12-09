@@ -2,7 +2,7 @@
 
 import { useMutation } from "@tanstack/react-query";
 import { ApiError } from "@/app/api/api-callers/client";
-import { parseApiErrorMessage } from "@/lib/api-error";
+import { resolveHttpErrorMessage } from "@/lib/api-error";
 
 interface RegisterPayload {
   name: string;
@@ -32,7 +32,7 @@ export const useRegister = () => {
 
       if (!response.ok) {
         throw new ApiError(
-          parseApiErrorMessage(data),
+          resolveHttpErrorMessage(response.status, data),
           response.status,
           data,
         );

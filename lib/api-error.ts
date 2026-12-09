@@ -1,5 +1,11 @@
 import { DEFAULTS } from "@/app/defaults";
 
+export const FORBIDDEN_ERROR_MESSAGE =
+  "You don't have permission for this action";
+
+export const CONFLICT_ERROR_MESSAGE =
+  "This request is already being processed or conflicts with a previous submission. Please check existing records before retrying.";
+
 /**
  * Extracts a user-facing message from NestJS / BFF error bodies.
  * Handles `message` as a string, string array, or falls back to `error`.
@@ -26,4 +32,32 @@ export function parseApiErrorMessage(
   }
 
   return fallback;
+}
+
+/**
+ * Resolves a user-facing HTTP error message, normalizing generic 403/409
+ * responses to clear actionable copy while preserving specific backend messages.
+ */
+export function resolveHttpErrorMessage(
+  status: number,
+  data: unknown,
+  fallback: string = DEFAULTS.ERROR_MESSAGE,
+): string {
+  if (status === 403) {
+    const raw = parseApiErrorMessage(data, "");
+    if (!raw || /^forbidden(\s+resource)?$/i.test(raw.trim())) {
+      return FORBIDDEN_ERROR_MESSAGE;
+    }
+    return raw;
+  }
+
+  if (status === 409) {
+    const raw = parseApiErrorMessage(data, "");
+    if (!raw || /^conflict$/i.test(raw.trim())) {
+      return CONFLICT_ERROR_MESSAGE;
+    }
+    return raw;
+  }
+
+  return parseApiErrorMessage(data, fallback);
 }

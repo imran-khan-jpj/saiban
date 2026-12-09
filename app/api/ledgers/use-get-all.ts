@@ -1,5 +1,6 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { getClient } from "../api-callers/client";
+import { clampPageLimit } from "@/lib/table-utils";
 
 export interface LedgerEntry {
   _id: string;
@@ -74,13 +75,21 @@ export const useGetAllLedgerEntries = (
   endDate?: string,
   options?: { enabled?: boolean },
 ) => {
+  const safeLimit = clampPageLimit(limit);
   return useQuery<GetAllLedgerEntriesResponse>({
-    queryKey: ["ledger-entries", page, limit, customerId, startDate, endDate],
+    queryKey: [
+      "ledger-entries",
+      page,
+      safeLimit,
+      customerId,
+      startDate,
+      endDate,
+    ],
     enabled: options?.enabled ?? true,
     queryFn: async () => {
       const params = new URLSearchParams({
         page: page.toString(),
-        limit: limit.toString(),
+        limit: safeLimit.toString(),
       });
 
       if (customerId) params.append("customerId", customerId);
@@ -106,9 +115,10 @@ async function fetchLedgerEntriesPage(
   startDate?: string,
   endDate?: string,
 ): Promise<GetAllLedgerEntriesResponse> {
+  const safeLimit = clampPageLimit(limit);
   const params = new URLSearchParams({
     page: page.toString(),
-    limit: limit.toString(),
+    limit: safeLimit.toString(),
   });
   if (customerId) params.append("customerId", customerId);
   if (startDate) params.append("startDate", startDate);

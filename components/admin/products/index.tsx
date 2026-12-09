@@ -37,7 +37,10 @@ import {
 import { useGetProductById } from "@/app/api/products/use-get-by-id";
 import { useCreateProduct } from "@/app/api/products/use-create";
 import { useUpdateProduct } from "@/app/api/products/use-update";
+import { ApiError } from "@/app/api/api-callers/client";
 import { useDeleteProduct } from "@/app/api/products/use-delete";
+import { isAdminRole } from "@/lib/user";
+import { useApp } from "@/providers/app-provider";
 import {
   formatCurrency,
   formatDate,
@@ -150,6 +153,9 @@ export function Products() {
     ? corpusQuery.isLoading && !data
     : paginatedQuery.isLoading;
 
+  const { user } = useApp();
+  const canDelete = isAdminRole(user?.role);
+
   const createProduct = useCreateProduct();
   const updateProduct = useUpdateProduct();
   const deleteProduct = useDeleteProduct();
@@ -226,9 +232,13 @@ export function Products() {
     setViewingProductId(productId);
   }, []);
 
-  const handleDelete = React.useCallback((id: string) => {
-    setDeletingProductId(id);
-  }, []);
+  const handleDelete = React.useCallback(
+    (id: string) => {
+      if (!canDelete) return;
+      setDeletingProductId(id);
+    },
+    [canDelete],
+  );
 
   const columns = React.useMemo<ColumnDef<Product & { id: string }>[]>(
     () => [
@@ -367,13 +377,15 @@ export function Products() {
             <ProductRowActions
               onView={() => handleView(row.original._id)}
               onEdit={() => handleEdit(row.original)}
-              onDelete={() => handleDelete(row.original._id)}
+              onDelete={
+                canDelete ? () => handleDelete(row.original._id) : undefined
+              }
             />
           </div>
         ),
       },
     ],
-    [handleView, handleEdit, handleDelete],
+    [canDelete, handleView, handleEdit, handleDelete],
   );
 
   const handleAddProduct = (payload: ProductFormOutput) => {
@@ -406,14 +418,18 @@ export function Products() {
   };
 
   const handleConfirmDelete = () => {
-    if (!deletingProductId) return;
+    if (!canDelete || !deletingProductId) return;
     deleteProduct.mutate(deletingProductId, {
       onSuccess: () => {
         toast.success("Product deleted");
         setDeletingProductId(null);
       },
       onError: (err) => {
-        toast.error(`Failed to delete product: ${err.message}`);
+        if (err instanceof ApiError && err.isForbidden) {
+          toast.error(err.message);
+        } else {
+          toast.error(`Failed to delete product: ${err.message}`);
+        }
         setDeletingProductId(null);
       },
     });

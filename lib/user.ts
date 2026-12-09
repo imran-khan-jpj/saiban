@@ -5,6 +5,10 @@ export interface ApiUser {
   role: string;
 }
 
+export function isAdminRole(role: unknown): boolean {
+  return typeof role === "string" && role.toLowerCase() === "admin";
+}
+
 export function mapApiUserToAppUser(user: ApiUser) {
   return {
     id: user.id,

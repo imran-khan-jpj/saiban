@@ -36,6 +36,7 @@ import {
   useGetAllLedgerEntriesCorpus,
   type LedgerEntry,
 } from "@/app/api/ledgers/use-get-all";
+import { ApiError } from "@/app/api/api-callers/client";
 import { useRecordPayment } from "@/app/api/customers/use-record-payment";
 import { CustomerAvatar } from "@/components/admin/customers/customer-avatar";
 import {
@@ -163,7 +164,10 @@ export function Ledgers() {
     [isTypeFiltered, transactionType, sorting],
   );
 
-  const handleRecordPayment = (formData: PaymentFormOutput) => {
+  const handleRecordPayment = (
+    formData: PaymentFormOutput,
+    callbacks?: { onSuccess?: () => void },
+  ) => {
     if (!formData.customerId) return;
     recordPayment.mutate(
       {
@@ -172,13 +176,19 @@ export function Ledgers() {
         amount: formData.amount,
         paymentMethod: formData.paymentMethod,
         note: formData.note,
+        idempotencyKey: formData.idempotencyKey,
       },
       {
         onSuccess: () => {
+          callbacks?.onSuccess?.();
           toast.success("Payment recorded");
           setIsPaymentDialogOpen(false);
         },
         onError: (err) => {
+          if (err instanceof ApiError && (err.isConflict || err.isForbidden)) {
+            toast.error(err.message);
+            return;
+          }
           toast.error(`Failed to record payment: ${err.message}`);
         },
       },

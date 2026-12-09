@@ -9,6 +9,7 @@ export interface RecordPaymentData {
   amount: number;
   paymentMethod: string;
   note: string;
+  idempotencyKey?: string;
 }
 
 interface PaymentResponse {
@@ -28,9 +29,13 @@ export function useRecordPayment() {
 
   return useMutation({
     mutationFn: async (data: RecordPaymentData) => {
+      const { idempotencyKey, ...body } = data;
       const response = await postClient<PaymentResponse>({
         url: "/api/payment",
-        body: data,
+        body,
+        fetchOptions: idempotencyKey
+          ? { headers: { "Idempotency-Key": idempotencyKey } }
+          : undefined,
       });
       return response;
     },

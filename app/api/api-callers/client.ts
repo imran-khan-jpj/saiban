@@ -1,5 +1,5 @@
 import { DEFAULTS } from "@/app/defaults";
-import { parseApiErrorMessage } from "@/lib/api-error";
+import { resolveHttpErrorMessage } from "@/lib/api-error";
 
 const PROXY_PREFIX = "/api/proxy";
 
@@ -29,6 +29,10 @@ export class ApiError extends Error {
 
   get isNotFound(): boolean {
     return this.status === 404;
+  }
+
+  get isConflict(): boolean {
+    return this.status === 409;
   }
 }
 
@@ -122,7 +126,7 @@ export const request = async <T>({
 
   if (!response.ok) {
     throw new ApiError(
-      parseApiErrorMessage(parsed),
+      resolveHttpErrorMessage(response.status, parsed),
       response.status,
       parsed,
     );
