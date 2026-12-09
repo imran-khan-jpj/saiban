@@ -18,6 +18,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import {
   IconArrowDownRight,
@@ -61,6 +62,7 @@ import { cn } from "@/lib/utils";
 import {
   matchesLedgerTransactionType,
   parseTimestamp,
+  resolveAdminTableState,
   sortRows,
   type LedgerTransactionTypeFilter,
 } from "@/lib/table-utils";
@@ -459,6 +461,12 @@ export function Ledgers() {
   const showingFrom =
     entries.length === 0 ? 0 : effectivePageIndex * pagination.pageSize + 1;
   const showingTo = effectivePageIndex * pagination.pageSize + entries.length;
+  const tableState = resolveAdminTableState({
+    isError,
+    isLoading,
+    isFetching,
+    rowCount: entries.length,
+  });
 
   return (
     <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-6 px-4 pb-10 pt-6 sm:px-6">
@@ -522,25 +530,29 @@ export function Ledgers() {
       {/* Table card */}
       <div className="flex flex-1 min-h-0 flex-col rounded-xl border bg-card">
         <div className="flex items-center justify-between border-b px-5 py-3">
-          <p className="text-xs text-muted-foreground tabular-nums">
-            {totalCount === 0
-              ? "No entries"
-              : `Showing ${showingFrom}–${showingTo} of ${totalCount}`}
-          </p>
+          {tableState === "loading" ? (
+            <Skeleton className="h-4 w-32" aria-label="Loading entries" />
+          ) : tableState === "error" ? (
+            <p className="text-xs text-destructive">Unable to load entries</p>
+          ) : tableState === "empty" ? (
+            <p className="text-xs text-muted-foreground tabular-nums">
+              No entries
+            </p>
+          ) : (
+            <p className="text-xs text-muted-foreground tabular-nums">
+              Showing {showingFrom}–{showingTo} of {totalCount}
+            </p>
+          )}
         </div>
 
         <div className="flex-1 min-h-0">
-          {isError ? (
+          {tableState === "error" ? (
             <div className="flex h-64 items-center justify-center px-5">
               <p className="text-sm text-destructive">
                 Error loading entries: {error?.message || "Unknown error"}
               </p>
             </div>
-          ) : isLoading ? (
-            <div className="flex h-64 items-center justify-center">
-              <Spinner className="h-6 w-6" />
-            </div>
-          ) : entries.length === 0 ? (
+          ) : tableState === "empty" ? (
             <div className="flex flex-col items-center justify-center gap-2 py-16 text-center">
               <div className="flex h-10 w-10 items-center justify-center rounded-full bg-muted text-muted-foreground">
                 <IconReceipt className="h-5 w-5" />
@@ -564,6 +576,7 @@ export function Ledgers() {
               sorting={sorting}
               onSortingChange={setSorting}
               manualSorting={true}
+              isLoading={tableState === "loading"}
               isFetching={isFetching}
             />
           )}

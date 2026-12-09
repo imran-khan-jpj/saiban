@@ -5,6 +5,7 @@ import {
   matchesLedgerTransactionType,
   matchesOrderDateRange,
   parseTimestamp,
+  resolveAdminTableState,
   resolveOrderDateRange,
   sortRows,
 } from "@/lib/table-utils";
@@ -180,5 +181,91 @@ describe("matchesLedgerTransactionType", () => {
     expect(matchesLedgerTransactionType(orderDebit, "debit")).toBe(true);
     expect(matchesLedgerTransactionType(adjustmentDebit, "debit")).toBe(true);
     expect(matchesLedgerTransactionType(paymentCredit, "debit")).toBe(false);
+  });
+});
+
+describe("resolveAdminTableState", () => {
+  it("returns error when isError is true regardless of loading or row count", () => {
+    expect(
+      resolveAdminTableState({
+        isError: true,
+        isLoading: false,
+        isFetching: false,
+        rowCount: 0,
+      }),
+    ).toBe("error");
+    expect(
+      resolveAdminTableState({
+        isError: true,
+        isLoading: true,
+        isFetching: true,
+        rowCount: 0,
+      }),
+    ).toBe("error");
+    expect(
+      resolveAdminTableState({
+        isError: true,
+        isLoading: false,
+        isFetching: false,
+        rowCount: 5,
+      }),
+    ).toBe("error");
+  });
+
+  it("returns loading during initial load and when fetching with zero rows", () => {
+    expect(
+      resolveAdminTableState({
+        isError: false,
+        isLoading: true,
+        isFetching: true,
+        rowCount: 0,
+      }),
+    ).toBe("loading");
+    expect(
+      resolveAdminTableState({
+        isError: false,
+        isLoading: true,
+        isFetching: false,
+        rowCount: 0,
+      }),
+    ).toBe("loading");
+    expect(
+      resolveAdminTableState({
+        isError: false,
+        isLoading: false,
+        isFetching: true,
+        rowCount: 0,
+      }),
+    ).toBe("loading");
+  });
+
+  it("gates empty strictly on !isError && !isLoading && !isFetching && rowCount === 0", () => {
+    expect(
+      resolveAdminTableState({
+        isError: false,
+        isLoading: false,
+        isFetching: false,
+        rowCount: 0,
+      }),
+    ).toBe("empty");
+  });
+
+  it("returns ready when rows exist, including during background refetches", () => {
+    expect(
+      resolveAdminTableState({
+        isError: false,
+        isLoading: false,
+        isFetching: false,
+        rowCount: 10,
+      }),
+    ).toBe("ready");
+    expect(
+      resolveAdminTableState({
+        isError: false,
+        isLoading: false,
+        isFetching: true,
+        rowCount: 10,
+      }),
+    ).toBe("ready");
   });
 });

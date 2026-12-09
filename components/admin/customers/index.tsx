@@ -10,6 +10,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import {
   Dialog,
@@ -48,6 +49,7 @@ import { mapCustomerToBusinessFields } from "@/lib/customer-utils";
 import {
   matchesCustomerSearch,
   parseTimestamp,
+  resolveAdminTableState,
   sortRows,
 } from "@/lib/table-utils";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
@@ -476,6 +478,12 @@ export function Customers() {
   const showingFrom =
     customers.length === 0 ? 0 : effectivePageIndex * pagination.pageSize + 1;
   const showingTo = effectivePageIndex * pagination.pageSize + customers.length;
+  const tableState = resolveAdminTableState({
+    isError,
+    isLoading,
+    isFetching,
+    rowCount: customers.length,
+  });
 
   return (
     <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-6 px-4 pb-10 pt-6 sm:px-6">
@@ -486,10 +494,18 @@ export function Customers() {
           <h1 className="mt-1.5 text-3xl font-semibold tracking-tight text-foreground">
             Customers
           </h1>
-          <p className="mt-1.5 text-sm text-muted-foreground tabular-nums">
-            {totalCount}{" "}
-            {totalCount === 1 ? "customer" : "customers"} in your address book.
-          </p>
+          {tableState === "loading" ? (
+            <Skeleton className="mt-2 h-4 w-48" />
+          ) : tableState === "error" ? (
+            <p className="mt-1.5 text-sm text-muted-foreground">
+              Manage your customer address book.
+            </p>
+          ) : (
+            <p className="mt-1.5 text-sm text-muted-foreground tabular-nums">
+              {totalCount}{" "}
+              {totalCount === 1 ? "customer" : "customers"} in your address book.
+            </p>
+          )}
         </div>
         <Dialog
           open={isFormDialogOpen}
@@ -556,25 +572,29 @@ export function Customers() {
       {/* Table card */}
       <div className="flex flex-1 min-h-0 flex-col rounded-xl border bg-card">
         <div className="flex items-center justify-between border-b px-5 py-3">
-          <p className="text-xs text-muted-foreground tabular-nums">
-            {totalCount === 0
-              ? "No customers"
-              : `Showing ${showingFrom}–${showingTo} of ${totalCount}`}
-          </p>
+          {tableState === "loading" ? (
+            <Skeleton className="h-4 w-32" aria-label="Loading customers" />
+          ) : tableState === "error" ? (
+            <p className="text-xs text-destructive">Unable to load customers</p>
+          ) : tableState === "empty" ? (
+            <p className="text-xs text-muted-foreground tabular-nums">
+              No customers
+            </p>
+          ) : (
+            <p className="text-xs text-muted-foreground tabular-nums">
+              Showing {showingFrom}–{showingTo} of {totalCount}
+            </p>
+          )}
         </div>
 
         <div className="flex-1 min-h-0">
-          {isError ? (
+          {tableState === "error" ? (
             <div className="flex h-64 items-center justify-center px-5">
               <p className="text-sm text-destructive">
                 Error loading customers: {error?.message || "Unknown error"}
               </p>
             </div>
-          ) : isLoading ? (
-            <div className="flex h-64 items-center justify-center">
-              <Spinner className="h-6 w-6" />
-            </div>
-          ) : customers.length === 0 ? (
+          ) : tableState === "empty" ? (
             <div className="flex flex-col items-center justify-center gap-2 py-16 text-center">
               <p className="text-sm font-medium text-foreground">
                 No customers match your search
@@ -595,6 +615,7 @@ export function Customers() {
               sorting={sorting}
               onSortingChange={setSorting}
               manualSorting={true}
+              isLoading={tableState === "loading"}
               isFetching={isFetching}
             />
           )}

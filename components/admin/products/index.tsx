@@ -5,7 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ColumnDef, type SortingState } from "@tanstack/react-table";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Spinner } from "@/components/ui/spinner";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   Dialog,
   DialogContent,
@@ -50,7 +50,11 @@ import {
   parseExpiryDate,
   type ExpiryFilter,
 } from "@/lib/expiry";
-import { parseTimestamp, sortRows } from "@/lib/table-utils";
+import {
+  parseTimestamp,
+  resolveAdminTableState,
+  sortRows,
+} from "@/lib/table-utils";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 
 import { ProductStats } from "./product-stats";
@@ -400,6 +404,12 @@ export function Products() {
   const showingFrom =
     products.length === 0 ? 0 : pagination.pageIndex * pagination.pageSize + 1;
   const showingTo = pagination.pageIndex * pagination.pageSize + products.length;
+  const tableState = resolveAdminTableState({
+    isError,
+    isLoading,
+    isFetching,
+    rowCount: products.length,
+  });
 
   return (
     <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-6 px-4 pb-10 pt-6 sm:px-6">
@@ -478,25 +488,29 @@ export function Products() {
       {/* Table card */}
       <div className="flex flex-1 min-h-0 flex-col rounded-xl border bg-card">
         <div className="flex items-center justify-between border-b px-5 py-3">
-          <p className="text-xs text-muted-foreground tabular-nums">
-            {totalCount === 0
-              ? "No products"
-              : `Showing ${showingFrom}–${showingTo} of ${totalCount}`}
-          </p>
+          {tableState === "loading" ? (
+            <Skeleton className="h-4 w-32" aria-label="Loading products" />
+          ) : tableState === "error" ? (
+            <p className="text-xs text-destructive">Unable to load products</p>
+          ) : tableState === "empty" ? (
+            <p className="text-xs text-muted-foreground tabular-nums">
+              No products
+            </p>
+          ) : (
+            <p className="text-xs text-muted-foreground tabular-nums">
+              Showing {showingFrom}–{showingTo} of {totalCount}
+            </p>
+          )}
         </div>
 
         <div className="flex-1 min-h-0">
-          {isError ? (
+          {tableState === "error" ? (
             <div className="flex h-64 items-center justify-center px-5">
               <p className="text-sm text-destructive">
                 Error loading products: {error?.message || "Unknown error"}
               </p>
             </div>
-          ) : isLoading ? (
-            <div className="flex h-64 items-center justify-center">
-              <Spinner className="h-6 w-6" />
-            </div>
-          ) : products.length === 0 ? (
+          ) : tableState === "empty" ? (
             <div className="flex flex-col items-center justify-center gap-2 py-16 text-center">
               <p className="text-sm font-medium text-foreground">
                 No products match your filters
@@ -517,6 +531,7 @@ export function Products() {
               sorting={sorting}
               onSortingChange={setSorting}
               manualSorting={true}
+              isLoading={tableState === "loading"}
               isFetching={isFetching}
             />
           )}
