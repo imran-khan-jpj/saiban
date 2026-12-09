@@ -12,6 +12,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import {
   IconArrowDownRight,
@@ -58,6 +59,7 @@ import {
 } from "@/lib/order-identifier";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { cn } from "@/lib/utils";
+import { resolveAdminTableState } from "@/lib/table-utils";
 
 import { RecordsToolbar } from "./records-toolbar";
 
@@ -266,6 +268,12 @@ export function CustomerLedgerRecords({
   const showingFrom =
     entries.length === 0 ? 0 : pagination.pageIndex * pagination.pageSize + 1;
   const showingTo = pagination.pageIndex * pagination.pageSize + entries.length;
+  const tableState = resolveAdminTableState({
+    isError,
+    isLoading,
+    isFetching,
+    rowCount: entries.length,
+  });
 
   const fullName = customer
     ? `${customer.firstName} ${customer.lastName ?? ""}`.trim()
@@ -488,25 +496,29 @@ export function CustomerLedgerRecords({
       {/* Records table */}
       <div className="flex flex-1 min-h-0 flex-col rounded-xl border bg-card">
         <div className="flex items-center justify-between border-b px-5 py-3">
-          <p className="text-xs text-muted-foreground tabular-nums">
-            {totalCount === 0
-              ? "No records"
-              : `Showing ${showingFrom}–${showingTo} of ${totalCount}`}
-          </p>
+          {tableState === "loading" ? (
+            <Skeleton className="h-4 w-32" aria-label="Loading records" />
+          ) : tableState === "error" ? (
+            <p className="text-xs text-destructive">Unable to load records</p>
+          ) : tableState === "empty" ? (
+            <p className="text-xs text-muted-foreground tabular-nums">
+              No records
+            </p>
+          ) : (
+            <p className="text-xs text-muted-foreground tabular-nums">
+              Showing {showingFrom}–{showingTo} of {totalCount}
+            </p>
+          )}
         </div>
 
         <div className="flex-1 min-h-0">
-          {isError ? (
+          {tableState === "error" ? (
             <div className="flex h-64 items-center justify-center px-5">
               <p className="text-sm text-destructive">
                 Error loading records: {error?.message || "Unknown error"}
               </p>
             </div>
-          ) : isLoading ? (
-            <div className="flex h-64 items-center justify-center">
-              <Spinner className="h-6 w-6" />
-            </div>
-          ) : entries.length === 0 ? (
+          ) : tableState === "empty" ? (
             <div className="flex flex-col items-center justify-center gap-2 py-16 text-center">
               <div className="flex h-10 w-10 items-center justify-center rounded-full bg-muted text-muted-foreground">
                 <IconReceipt className="h-5 w-5" />
@@ -527,6 +539,7 @@ export function CustomerLedgerRecords({
               pageCount={data?.pagination.pages}
               pagination={pagination}
               onPaginationChange={setPagination}
+              isLoading={tableState === "loading"}
               isFetching={isFetching}
             />
           )}

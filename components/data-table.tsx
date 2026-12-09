@@ -24,6 +24,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import {
   Select,
@@ -131,6 +132,8 @@ export function createDefaultColumns<TData extends { id: number | string }>(
   return enableRowSelection ? [selectColumn, ...userColumns] : [...userColumns];
 }
 
+const SKELETON_WIDTH_STEPS = ["78%", "62%", "84%", "68%", "74%", "58%", "72%", "66%"];
+
 export function DataTable<TData extends { id: number | string }>({
   data: initialData,
   columns: userColumns,
@@ -143,6 +146,8 @@ export function DataTable<TData extends { id: number | string }>({
   sorting: externalSorting,
   onSortingChange,
   manualSorting = false,
+  isLoading = false,
+  skeletonRowCount = 7,
   isFetching = false,
   onRowClick,
 }: {
@@ -161,6 +166,10 @@ export function DataTable<TData extends { id: number | string }>({
   sorting?: SortingState;
   onSortingChange?: (sorting: SortingState) => void;
   manualSorting?: boolean;
+  /** When true, renders table skeleton rows matching column widths instead of rows or empty text. */
+  isLoading?: boolean;
+  /** Number of skeleton rows rendered while loading (defaults to 7). */
+  skeletonRowCount?: number;
   /** When true, pagination buttons are disabled and a small spinner is
    * shown next to the page indicator so users know data is being refreshed. */
   isFetching?: boolean;
@@ -262,6 +271,9 @@ export function DataTable<TData extends { id: number | string }>({
   }, [updateScrollState, columns, initialData.length]);
 
   const totalSize = table.getTotalSize();
+  const rows = table.getRowModel().rows;
+  const showSkeleton = isLoading || (isFetching && rows.length === 0);
+  const visibleColumns = table.getVisibleLeafColumns();
 
   return (
     <div className="flex flex-col h-full min-h-0">
@@ -275,6 +287,7 @@ export function DataTable<TData extends { id: number | string }>({
           <table
             className="w-full table-fixed caption-bottom border-separate border-spacing-0 text-sm"
             style={{ minWidth: `${totalSize}px` }}
+            aria-busy={showSkeleton || undefined}
           >
             <TableHeader className="[&_tr]:border-0">
               {table.getHeaderGroups().map((headerGroup) => (
@@ -321,8 +334,49 @@ export function DataTable<TData extends { id: number | string }>({
               ))}
             </TableHeader>
             <TableBody className="[&_tr:last-child_td]:border-b-0">
-              {table.getRowModel().rows?.length ? (
-                table.getRowModel().rows.map((row) => {
+              {showSkeleton ? (
+                Array.from({ length: skeletonRowCount }).map((_, rowIdx) => (
+                  <TableRow
+                    key={`skeleton-row-${rowIdx}`}
+                    data-testid="data-table-skeleton-row"
+                    className="border-0 hover:bg-transparent"
+                  >
+                    {visibleColumns.map((column, colIdx) => {
+                      const isPinnedRight =
+                        pinRightColumn && colIdx === visibleColumns.length - 1;
+                      const widthStep =
+                        SKELETON_WIDTH_STEPS[
+                          (rowIdx + colIdx) % SKELETON_WIDTH_STEPS.length
+                        ];
+                      return (
+                        <TableCell
+                          key={`skeleton-cell-${rowIdx}-${column.id}`}
+                          style={{ width: column.getSize() }}
+                          className={cn(
+                            "border-b py-3.5",
+                            isPinnedRight && "sticky right-0 z-10 bg-card",
+                            isPinnedRight &&
+                              canScrollRight &&
+                              "shadow-[-8px_0_12px_-6px_rgba(0,0,0,0.14)] dark:shadow-[-8px_0_12px_-6px_rgba(0,0,0,0.45)]",
+                          )}
+                        >
+                          {column.id === "select" ? (
+                            <Skeleton className="mx-auto h-4 w-4 rounded" />
+                          ) : column.id === "actions" ? (
+                            <Skeleton className="ml-auto h-7 w-7 rounded-md" />
+                          ) : (
+                            <Skeleton
+                              className="h-4 max-w-full"
+                              style={{ width: widthStep }}
+                            />
+                          )}
+                        </TableCell>
+                      );
+                    })}
+                  </TableRow>
+                ))
+              ) : rows.length ? (
+                rows.map((row) => {
                   const visibleCells = row.getVisibleCells();
                   return (
                     <TableRow
@@ -404,6 +458,7 @@ export function DataTable<TData extends { id: number | string }>({
                 onValueChange={(value) => {
                   table.setPageSize(Number(value));
                 }}
+                disabled={showSkeleton}
               >
                 <SelectTrigger
                   className="h-7 w-16 text-xs px-2 shadow-none"
@@ -423,11 +478,17 @@ export function DataTable<TData extends { id: number | string }>({
               </Select>
             </div>
             <div className="flex w-fit items-center justify-center gap-1.5 text-sm font-medium tabular-nums text-muted-foreground">
-              {isFetching && <Spinner className="h-3 w-3" />}
-              <span>
-                Page {table.getState().pagination.pageIndex + 1} of{" "}
-                {table.getPageCount()}
-              </span>
+              {showSkeleton ? (
+                <Skeleton className="h-4 w-20" />
+              ) : (
+                <>
+                  {isFetching && <Spinner className="h-3 w-3" />}
+                  <span>
+                    Page {table.getState().pagination.pageIndex + 1} of{" "}
+                    {table.getPageCount()}
+                  </span>
+                </>
+              )}
             </div>
             <div className="ml-auto flex items-center gap-1 lg:ml-0">
               <Button
@@ -435,7 +496,7 @@ export function DataTable<TData extends { id: number | string }>({
                 size="icon"
                 className="hidden h-7 w-7 text-muted-foreground hover:text-foreground lg:flex"
                 onClick={() => table.setPageIndex(0)}
-                disabled={!table.getCanPreviousPage() || isFetching}
+                disabled={showSkeleton || !table.getCanPreviousPage() || isFetching}
               >
                 <span className="sr-only">Go to first page</span>
                 <IconChevronsLeft className="h-4 w-4" />
@@ -445,7 +506,7 @@ export function DataTable<TData extends { id: number | string }>({
                 size="icon"
                 className="h-7 w-7 text-muted-foreground hover:text-foreground"
                 onClick={() => table.previousPage()}
-                disabled={!table.getCanPreviousPage() || isFetching}
+                disabled={showSkeleton || !table.getCanPreviousPage() || isFetching}
               >
                 <span className="sr-only">Go to previous page</span>
                 <IconChevronLeft className="h-4 w-4" />
@@ -455,7 +516,7 @@ export function DataTable<TData extends { id: number | string }>({
                 size="icon"
                 className="h-7 w-7 text-muted-foreground hover:text-foreground"
                 onClick={() => table.nextPage()}
-                disabled={!table.getCanNextPage() || isFetching}
+                disabled={showSkeleton || !table.getCanNextPage() || isFetching}
               >
                 <span className="sr-only">Go to next page</span>
                 <IconChevronRight className="h-4 w-4" />
@@ -465,7 +526,7 @@ export function DataTable<TData extends { id: number | string }>({
                 size="icon"
                 className="hidden h-7 w-7 text-muted-foreground hover:text-foreground lg:flex"
                 onClick={() => table.setPageIndex(table.getPageCount() - 1)}
-                disabled={!table.getCanNextPage() || isFetching}
+                disabled={showSkeleton || !table.getCanNextPage() || isFetching}
               >
                 <span className="sr-only">Go to last page</span>
                 <IconChevronsRight className="h-4 w-4" />

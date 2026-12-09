@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ColumnDef, type SortingState } from "@tanstack/react-table";
 import { Button } from "@/components/ui/button";
-import { Spinner } from "@/components/ui/spinner";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   Dialog,
   DialogContent,
@@ -47,6 +47,7 @@ import {
   isDateRangeActive,
   matchesOrderDateRange,
   parseTimestamp,
+  resolveAdminTableState,
   resolveOrderDateRange,
   sortRows,
   type OrderDatePreset,
@@ -463,6 +464,12 @@ export function Orders() {
   const showingFrom =
     orders.length === 0 ? 0 : effectivePageIndex * pagination.pageSize + 1;
   const showingTo = effectivePageIndex * pagination.pageSize + orders.length;
+  const tableState = resolveAdminTableState({
+    isError,
+    isLoading,
+    isFetching,
+    rowCount: orders.length,
+  });
 
   return (
     <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-6 px-4 pb-10 pt-6 sm:px-6">
@@ -473,10 +480,18 @@ export function Orders() {
           <h1 className="mt-1.5 text-3xl font-semibold tracking-tight text-foreground">
             Orders
           </h1>
-          <p className="mt-1.5 text-sm text-muted-foreground tabular-nums">
-            {totalCount} {totalCount === 1 ? "order" : "orders"} placed across
-            all customers.
-          </p>
+          {tableState === "loading" ? (
+            <Skeleton className="mt-2 h-4 w-52" />
+          ) : tableState === "error" ? (
+            <p className="mt-1.5 text-sm text-muted-foreground">
+              Track and manage orders placed across all customers.
+            </p>
+          ) : (
+            <p className="mt-1.5 text-sm text-muted-foreground tabular-nums">
+              {totalCount} {totalCount === 1 ? "order" : "orders"} placed across
+              all customers.
+            </p>
+          )}
         </div>
         <Button asChild>
           <Link href="/admin/orders/new">
@@ -504,25 +519,29 @@ export function Orders() {
       {/* Table card */}
       <div className="flex flex-1 min-h-0 flex-col rounded-xl border bg-card">
         <div className="flex items-center justify-between border-b px-5 py-3">
-          <p className="text-xs text-muted-foreground tabular-nums">
-            {totalCount === 0
-              ? "No orders"
-              : `Showing ${showingFrom}–${showingTo} of ${totalCount}`}
-          </p>
+          {tableState === "loading" ? (
+            <Skeleton className="h-4 w-32" aria-label="Loading orders" />
+          ) : tableState === "error" ? (
+            <p className="text-xs text-destructive">Unable to load orders</p>
+          ) : tableState === "empty" ? (
+            <p className="text-xs text-muted-foreground tabular-nums">
+              No orders
+            </p>
+          ) : (
+            <p className="text-xs text-muted-foreground tabular-nums">
+              Showing {showingFrom}–{showingTo} of {totalCount}
+            </p>
+          )}
         </div>
 
         <div className="flex-1 min-h-0">
-          {isError ? (
+          {tableState === "error" ? (
             <div className="flex h-64 items-center justify-center px-5">
               <p className="text-sm text-destructive">
                 Error loading orders: {error?.message || "Unknown error"}
               </p>
             </div>
-          ) : isLoading ? (
-            <div className="flex h-64 items-center justify-center">
-              <Spinner className="h-6 w-6" />
-            </div>
-          ) : orders.length === 0 ? (
+          ) : tableState === "empty" ? (
             <div className="flex flex-col items-center justify-center gap-2 py-16 text-center">
               <p className="text-sm font-medium text-foreground">
                 No orders match your filters
@@ -543,6 +562,7 @@ export function Orders() {
               sorting={sorting}
               onSortingChange={setSorting}
               manualSorting={true}
+              isLoading={tableState === "loading"}
               isFetching={isFetching}
               onRowClick={(order) => handleView(order._id)}
             />

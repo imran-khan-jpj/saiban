@@ -221,3 +221,35 @@ export function matchesLedgerTransactionType(
       return true;
   }
 }
+
+// ---------------------------------------------------------------------------
+// Admin table view-state resolution
+// ---------------------------------------------------------------------------
+
+export type AdminTableViewState = "error" | "loading" | "empty" | "ready";
+
+/**
+ * Resolve the mutually exclusive view state for an admin data table.
+ *
+ * Guarantees:
+ * - Error states are strictly separated from empty states.
+ * - Empty states only trigger when `!isError && !isLoading && !isFetching && rowCount === 0`.
+ * - Initial loads and empty-result refetches render the loading skeleton instead of flashing empty.
+ * - Background refetches / pagination with existing rows (`rowCount > 0`) stay in `"ready"`.
+ */
+export function resolveAdminTableState({
+  isError,
+  isLoading,
+  isFetching,
+  rowCount,
+}: {
+  isError: boolean;
+  isLoading: boolean;
+  isFetching: boolean;
+  rowCount: number;
+}): AdminTableViewState {
+  if (isError) return "error";
+  if (isLoading || (isFetching && rowCount === 0)) return "loading";
+  if (rowCount === 0) return "empty";
+  return "ready";
+}
