@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { CustomerDetail } from "@/components/admin/customers/customer-detail";
 import { SiteHeader } from "@/components/site-header";
 
@@ -12,7 +13,9 @@ export default async function CustomerDetailPage({
     <div className="flex h-full flex-col overflow-hidden">
       <SiteHeader title="Customer details" />
       <div className="flex-1 overflow-auto">
-        <CustomerDetail customerId={id} />
+        <Suspense fallback={null}>
+          <CustomerDetail customerId={id} />
+        </Suspense>
       </div>
     </div>
   );

@@ -63,7 +63,7 @@ export function Dashboard() {
 
   return (
     <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-6 px-4 pb-10 pt-6 sm:px-6">
-      {/* Greeting + quick actions */}
+      {/* Header + quick actions */}
       <header className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
           <p className="text-xs font-medium text-muted-foreground">
@@ -74,10 +74,11 @@ export function Dashboard() {
             })}
           </p>
           <h1 className="mt-1.5 text-3xl font-semibold tracking-tight text-foreground">
-            {greeting()}, {firstName}
+            Dashboard
           </h1>
           <p className="mt-1.5 text-sm text-muted-foreground">
-            Here&apos;s what&apos;s happening across your store today.
+            {greeting()}, {firstName}. Here&apos;s what&apos;s happening across
+            your store today.
           </p>
         </div>
         <QuickActions className="lg:w-[640px]" />
@@ -92,13 +93,13 @@ export function Dashboard() {
                 ? "expired product"
                 : "expired products",
             count: expiredProductsCount,
-            href: `${ADMIN_ROUTES.products}?expiry=expired`,
+            href: `${ADMIN_ROUTES.inventory}?expiry=expired`,
             tone: "danger",
           },
           {
             label: "out of stock",
             count: outOfStockData?.pagination.total ?? 0,
-            href: ADMIN_ROUTES.products,
+            href: ADMIN_ROUTES.inventory,
             tone: "danger",
           },
           {
@@ -110,7 +111,7 @@ export function Dashboard() {
           {
             label: "missing purchase price",
             count: m?.productsMissingPurchasePrice ?? 0,
-            href: ADMIN_ROUTES.products,
+            href: ADMIN_ROUTES.inventory,
             tone: "warn",
           },
         ]}
@@ -124,7 +125,7 @@ export function Dashboard() {
           tooltip={formatCurrency(m?.totalRevenue ?? 0)}
           hint={`from ${m?.totalOrders ?? 0} orders`}
           isLoading={metricsLoading}
-          href={ADMIN_ROUTES.ledgers}
+          href={ADMIN_ROUTES.ledger}
         />
         <KpiCard
           label="Pending payments"
@@ -133,7 +134,7 @@ export function Dashboard() {
           hint="across all customers"
           isLoading={metricsLoading}
           emphasis={parseCurrency(m?.pendingPayments) > 0 ? "warn" : "default"}
-          href={ADMIN_ROUTES.ledgers}
+          href={ADMIN_ROUTES.ledger}
         />
         <KpiCard
           label="Customers"
@@ -143,11 +144,11 @@ export function Dashboard() {
           href={ADMIN_ROUTES.customers}
         />
         <KpiCard
-          label="Products"
+          label="Inventory"
           value={m?.totalProducts ?? 0}
           hint="active SKUs"
           isLoading={metricsLoading}
-          href={ADMIN_ROUTES.products}
+          href={ADMIN_ROUTES.inventory}
         />
       </div>
 

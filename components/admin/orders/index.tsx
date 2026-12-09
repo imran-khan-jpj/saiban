@@ -33,6 +33,7 @@ import { useConfirmOrder } from "@/app/api/orders/use-confirm";
 import { useCancelOrder } from "@/app/api/orders/use-cancel";
 import { useRecordPayment } from "@/app/api/customers/use-record-payment";
 import { CustomerAvatar } from "@/components/admin/customers/customer-avatar";
+import { buildCustomerDetailHref } from "@/lib/admin-navigation";
 import {
   PaymentForm,
   type PaymentFormOutput,
@@ -298,7 +299,7 @@ export function Orders() {
                   <Tooltip>
                     <TooltipTrigger asChild>
                       <Link
-                        href={`/admin/customers/${c._id}`}
+                        href={buildCustomerDetailHref(c._id, { from: "orders" })}
                         onClick={(e) => e.stopPropagation()}
                         className="block w-full text-left truncate text-sm font-semibold text-foreground hover:underline underline-offset-4"
                       >

@@ -5,6 +5,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { StatusBadge } from "@/components/common/status-badge";
 import { useGetAllOrders } from "@/app/api/orders/use-get-all";
 import { ADMIN_ROUTES } from "@/lib/admin-routes";
+import { buildOrderDetailHref } from "@/lib/admin-navigation";
 import { formatOrderIdentifier } from "@/lib/order-identifier";
 import { formatDate, formatCurrency } from "@/lib/utils";
 
@@ -44,7 +45,7 @@ export function RecentOrdersCard() {
             {orders.map((order) => (
               <li key={order._id} className="py-3">
                 <Link
-                  href={`/admin/orders/${order._id}`}
+                  href={buildOrderDetailHref(order._id, { from: "dashboard" })}
                   className="flex items-center justify-between gap-3 group"
                 >
                   <div className="min-w-0 flex-1">

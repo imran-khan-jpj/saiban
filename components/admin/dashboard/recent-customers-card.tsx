@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Spinner } from "@/components/ui/spinner";
 import { useGetAllCustomers } from "@/app/api/customers/use-get-all";
 import { ADMIN_ROUTES } from "@/lib/admin-routes";
+import { buildCustomerDetailHref } from "@/lib/admin-navigation";
 import { formatDate } from "@/lib/utils";
 
 export function RecentCustomersCard() {
@@ -42,7 +43,9 @@ export function RecentCustomersCard() {
             {customers.map((customer) => (
               <li key={customer._id} className="py-3">
                 <Link
-                  href={`/admin/customers/${customer._id}`}
+                  href={buildCustomerDetailHref(customer._id, {
+                    from: "dashboard",
+                  })}
                   className="flex items-center justify-between gap-3 group"
                 >
                   <div className="min-w-0 flex-1">

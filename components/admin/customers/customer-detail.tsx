@@ -225,6 +225,9 @@ export function CustomerDetail({ customerId }: CustomerDetailProps) {
     );
   }
 
+  const customerDisplayName =
+    `${customer.firstName} ${customer.lastName ?? ""}`.trim();
+
   return (
     <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-6 px-4 pb-10 pt-6 sm:px-6">
       <CustomerProfileHeader
@@ -264,6 +267,8 @@ export function CustomerDetail({ customerId }: CustomerDetailProps) {
 
       <div className="grid gap-4 lg:grid-cols-2">
         <CustomerOrdersCard
+          customerId={customerId}
+          customerName={customerDisplayName}
           orders={orders}
           ordersData={ordersData}
           isLoading={isLoadingOrders}
@@ -275,6 +280,8 @@ export function CustomerDetail({ customerId }: CustomerDetailProps) {
         />
 
         <CustomerTransactionsCard
+          customerId={customerId}
+          customerName={customerDisplayName}
           transactions={transactions}
           transactionsData={transactionsData}
           isLoading={isLoadingTransactions}

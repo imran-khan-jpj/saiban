@@ -27,6 +27,7 @@ import {
 } from "@tabler/icons-react";
 import { StatusBadge } from "@/components/common/status-badge";
 import { CompleteOrderButton } from "@/components/admin/orders/complete-order-button";
+import { buildOrderDetailHref } from "@/lib/admin-navigation";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { formatOrderIdentifier } from "@/lib/order-identifier";
 import type {
@@ -35,6 +36,8 @@ import type {
 } from "@/app/api/customers/use-get-customer-orders";
 
 interface CustomerOrdersCardProps {
+  customerId: string;
+  customerName?: string;
   orders: CustomerOrder[];
   ordersData: GetCustomerOrdersResponse | undefined;
   isLoading: boolean;
@@ -46,6 +49,8 @@ interface CustomerOrdersCardProps {
 }
 
 export function CustomerOrdersCard({
+  customerId,
+  customerName,
   orders,
   ordersData,
   isLoading,
@@ -95,12 +100,17 @@ export function CustomerOrdersCard({
           <ul className="divide-y">
             {orders.map((order) => {
               const isPending = order.status === "pending";
+              const orderHref = buildOrderDetailHref(order._id, {
+                from: "customer",
+                customerId,
+                customerName,
+              });
               return (
                 <li key={order._id} className="py-3">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="min-w-0">
                       <Link
-                        href={`/admin/orders/${order._id}`}
+                        href={orderHref}
                         className="block truncate font-mono text-sm font-semibold text-foreground hover:underline underline-offset-4"
                       >
                         {formatOrderIdentifier(order)}
@@ -135,7 +145,7 @@ export function CustomerOrdersCard({
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end" className="w-52">
                               <DropdownMenuItem asChild>
-                                <Link href={`/admin/orders/${order._id}`}>
+                                <Link href={orderHref}>
                                   <IconEye className="mr-2 h-4 w-4" />
                                   Open order
                                 </Link>

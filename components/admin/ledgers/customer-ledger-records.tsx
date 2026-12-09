@@ -2,7 +2,6 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { ColumnDef } from "@tanstack/react-table";
 import { Button } from "@/components/ui/button";
 import {
@@ -16,7 +15,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import {
   IconArrowDownRight,
-  IconArrowLeft,
   IconArrowRight,
   IconArrowUpRight,
   IconCash,
@@ -34,6 +32,12 @@ import { toast } from "sonner";
 import dayjs from "dayjs";
 
 import { DataTable } from "@/components/data-table";
+import { AdminDetailBreadcrumb } from "@/components/admin/shared/detail-breadcrumb";
+import {
+  buildCustomerDetailHref,
+  buildOrderDetailHref,
+  resolveCustomerLedgerNav,
+} from "@/lib/admin-navigation";
 import { useGetCustomerById } from "@/app/api/customers/use-get-by-id";
 import { useRecordPayment } from "@/app/api/customers/use-record-payment";
 import {
@@ -106,7 +110,6 @@ interface CustomerLedgerRecordsProps {
 export function CustomerLedgerRecords({
   customerId,
 }: CustomerLedgerRecordsProps) {
-  const router = useRouter();
   const [startDate, setStartDate] = React.useState<Date | undefined>();
   const [endDate, setEndDate] = React.useState<Date | undefined>();
   const [isPaymentDialogOpen, setIsPaymentDialogOpen] = React.useState(false);
@@ -184,7 +187,13 @@ export function CustomerLedgerRecords({
                   <span className="capitalize">{label}</span>
                   {orderId && invoiceNumber && (
                     <Link
-                      href={`/admin/orders/${orderId}`}
+                      href={buildOrderDetailHref(orderId, {
+                        from: "ledger",
+                        customerId,
+                        customerName: customer
+                          ? `${customer.firstName} ${customer.lastName ?? ""}`.trim()
+                          : undefined,
+                      })}
                       className="truncate font-mono text-xs font-medium text-foreground/80 hover:text-foreground hover:underline underline-offset-4"
                     >
                       {invoiceNumber}
@@ -261,7 +270,7 @@ export function CustomerLedgerRecords({
         },
       },
     ],
-    [invoiceByOrderId],
+    [invoiceByOrderId, customerId, customer],
   );
 
   const totalCount = data?.pagination.total ?? 0;
@@ -374,20 +383,15 @@ export function CustomerLedgerRecords({
     );
   }
 
+  const nav = resolveCustomerLedgerNav(fullName || "Customer ledger");
+
   return (
     <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-6 px-4 pb-10 pt-6 sm:px-6">
-      {/* Back link */}
-      <Link
-        href="/admin/ledgers"
-        className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors w-fit"
-        onClick={(e) => {
-          e.preventDefault();
-          router.push("/admin/ledgers");
-        }}
-      >
-        <IconArrowLeft className="h-3.5 w-3.5" />
-        All ledgers
-      </Link>
+      <AdminDetailBreadcrumb
+        backHref={nav.backHref}
+        backLabel={nav.backLabel}
+        breadcrumbs={nav.breadcrumbs}
+      />
 
       {/* Customer header */}
       {customer && (
@@ -465,7 +469,12 @@ export function CustomerLedgerRecords({
               {isPrinting ? "Preparing…" : "Print Ledger"}
             </Button>
             <Button asChild variant="outline" size="sm">
-              <Link href={`/admin/customers/${customer._id}`}>
+              <Link
+                href={buildCustomerDetailHref(customer._id, {
+                  from: "ledger",
+                  ledgerCustomerId: customer._id,
+                })}
+              >
                 View customer profile
                 <IconArrowRight className="h-3.5 w-3.5 ml-1" />
               </Link>

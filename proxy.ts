@@ -16,7 +16,9 @@ export function proxy(request: NextRequest) {
 
     const canonical = normalizeAdminPath(pathname);
     if (canonical !== pathname) {
-      return NextResponse.redirect(new URL(canonical, request.url));
+      const redirectUrl = request.nextUrl.clone();
+      redirectUrl.pathname = canonical;
+      return NextResponse.redirect(redirectUrl);
     }
   }
 
