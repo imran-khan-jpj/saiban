@@ -24,7 +24,11 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { DataTable } from "@/components/data-table";
-import { useGetAllOrders, Order } from "@/app/api/orders/use-get-all";
+import {
+  useGetAllOrders,
+  useGetAllOrdersForSearch,
+  Order,
+} from "@/app/api/orders/use-get-all";
 import { useConfirmOrder } from "@/app/api/orders/use-confirm";
 import { useCancelOrder } from "@/app/api/orders/use-cancel";
 import { useRecordPayment } from "@/app/api/customers/use-record-payment";
@@ -78,12 +82,32 @@ export function Orders() {
   const normalizedSearch = debouncedSearch.trim();
   const isClientSearchFiltered = normalizedSearch.length > 0;
 
-  const { data, isLoading, isFetching, isError, error } = useGetAllOrders(
-    isClientSearchFiltered ? 1 : pagination.pageIndex + 1,
-    isClientSearchFiltered ? 500 : pagination.pageSize,
+  const paginatedQuery = useGetAllOrders(
+    pagination.pageIndex + 1,
+    pagination.pageSize,
     undefined,
     statusFilter || undefined,
+    undefined,
+    { enabled: !isClientSearchFiltered },
   );
+
+  const searchQuery = useGetAllOrdersForSearch(
+    statusFilter || undefined,
+    isClientSearchFiltered,
+  );
+
+  const data = isClientSearchFiltered
+    ? (searchQuery.data ?? paginatedQuery.data)
+    : paginatedQuery.data;
+  const isFetching = isClientSearchFiltered
+    ? searchQuery.isFetching
+    : paginatedQuery.isFetching;
+  const isError = isClientSearchFiltered
+    ? searchQuery.isError && !data
+    : paginatedQuery.isError;
+  const error = isClientSearchFiltered
+    ? searchQuery.error
+    : paginatedQuery.error;
 
   const confirmOrder = useConfirmOrder();
   const cancelOrder = useCancelOrder();
@@ -105,16 +129,35 @@ export function Orders() {
     );
   }, [allMappedOrders, isClientSearchFiltered, normalizedSearch]);
 
-  const orders = React.useMemo(() => {
-    if (!isClientSearchFiltered) return filteredOrders;
-    const start = pagination.pageIndex * pagination.pageSize;
-    return filteredOrders.slice(start, start + pagination.pageSize);
+  const effectivePageIndex = React.useMemo(() => {
+    if (!isClientSearchFiltered) return pagination.pageIndex;
+    const maxPageIndex = Math.max(
+      0,
+      Math.ceil(filteredOrders.length / pagination.pageSize) - 1,
+    );
+    return Math.min(pagination.pageIndex, maxPageIndex);
   }, [
-    filteredOrders,
+    filteredOrders.length,
     isClientSearchFiltered,
     pagination.pageIndex,
     pagination.pageSize,
   ]);
+
+  const orders = React.useMemo(() => {
+    if (!isClientSearchFiltered) return filteredOrders;
+    const start = effectivePageIndex * pagination.pageSize;
+    return filteredOrders.slice(start, start + pagination.pageSize);
+  }, [
+    effectivePageIndex,
+    filteredOrders,
+    isClientSearchFiltered,
+    pagination.pageSize,
+  ]);
+
+  const isLoading = isClientSearchFiltered
+    ? (searchQuery.isLoading || searchQuery.isFetching) &&
+      filteredOrders.length === 0
+    : paginatedQuery.isLoading;
 
   const handleView = React.useCallback(
     (orderId: string) => {
@@ -350,8 +393,8 @@ export function Orders() {
     ? Math.max(1, Math.ceil(filteredOrders.length / pagination.pageSize))
     : data?.pagination.pages;
   const showingFrom =
-    orders.length === 0 ? 0 : pagination.pageIndex * pagination.pageSize + 1;
-  const showingTo = pagination.pageIndex * pagination.pageSize + orders.length;
+    orders.length === 0 ? 0 : effectivePageIndex * pagination.pageSize + 1;
+  const showingTo = effectivePageIndex * pagination.pageSize + orders.length;
 
   return (
     <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-6 px-4 pb-10 pt-6 sm:px-6">

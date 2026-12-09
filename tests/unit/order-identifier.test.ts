@@ -138,6 +138,22 @@ describe("order-identifier", () => {
       expect(matchesOrderSearch(order, "INV-2612-0032")).toBe(true);
       expect(matchesOrderSearch(order, "inv-2612")).toBe(true);
       expect(matchesOrderSearch(order, "0032")).toBe(true);
+      expect(matchesOrderSearch(order, "#INV-2612-0032")).toBe(true);
+      expect(matchesOrderSearch(order, "26120032")).toBe(true);
+    });
+
+    it("matches snake_case invoice_number as well as camelCase invoiceNumber", () => {
+      const snakeOrder = {
+        _id: "67a1b2c3d4e5f6a7b850d7a9",
+        invoice_number: "INV-2612-0060",
+        customerId: {
+          firstName: "Sara",
+          lastName: "Ahmed",
+        },
+      };
+      expect(matchesOrderSearch(snakeOrder, "INV-2612-0060")).toBe(true);
+      expect(matchesOrderSearch(snakeOrder, "inv-2612-0060")).toBe(true);
+      expect(matchesOrderSearch(snakeOrder, "0060")).toBe(true);
     });
 
     it("matches customer first name, last name, full name, and email", () => {
