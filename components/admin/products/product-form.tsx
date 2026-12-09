@@ -36,7 +36,13 @@ const productFormSchema = z
     formulation: z.string().min(1, "Formulation is required"),
     packType: z.string().min(1, "Pack type is required"),
     customPackType: z.string().optional(),
-    size: z.string().min(1, "Size is required"),
+    size: z
+      .string()
+      .min(1, "Size is required")
+      .refine(
+        (value) => /^\d+(\.\d{1,2})?$/.test(value) && Number(value) > 0,
+        "Size must be a positive number",
+      ),
     unitPrice: z
       .string()
       .min(1, "Unit price is required")
@@ -51,8 +57,20 @@ const productFormSchema = z
         (value) => /^\d+(\.\d{1,2})?$/.test(value),
         "Purchase price can have at most 2 decimal places",
       ),
-    lowStockThreshold: z.string().min(1, "Low stock threshold is required"),
-    quantityInStock: z.string().min(1, "Quantity in stock is required"),
+    lowStockThreshold: z
+      .string()
+      .min(1, "Low stock threshold is required")
+      .refine(
+        (value) => /^\d+$/.test(value),
+        "Low stock threshold must be a non-negative whole number",
+      ),
+    quantityInStock: z
+      .string()
+      .min(1, "Quantity in stock is required")
+      .refine(
+        (value) => /^\d+$/.test(value),
+        "Quantity in stock must be a non-negative whole number",
+      ),
     batchNo: z.string().optional(),
     expiry: z.string().optional(),
     mfg: z.string().optional(),

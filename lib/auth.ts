@@ -1,6 +1,6 @@
 /**
- * Logout function that clears the auth cookie (server-side, HttpOnly)
- * and redirects to login page.
+ * Logout function that clears the auth cookie (server-side, HttpOnly),
+ * removes cached client profile state, and redirects to the login page.
  */
 export const logout = async () => {
   try {
@@ -12,6 +12,11 @@ export const logout = async () => {
     console.error("Logout request failed:", error);
   } finally {
     if (typeof window !== "undefined") {
+      try {
+        window.localStorage.removeItem("user");
+      } catch {
+        // Ignore storage access errors in private mode.
+      }
       window.location.href = "/login";
     }
   }

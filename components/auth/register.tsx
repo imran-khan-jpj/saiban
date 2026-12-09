@@ -9,7 +9,6 @@ import { Label } from "../ui/label";
 import { useRegister } from "@/app/api/auth/use-register";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
-import { useApp } from "@/providers/app-provider";
 import { ADMIN_HOME_PATH } from "@/lib/admin-routes";
 import Link from "next/link";
 
@@ -17,7 +16,7 @@ const registerSchema = z
   .object({
     name: z.string().min(2, "Name must be at least 2 characters"),
     email: z.string().email("Invalid email address"),
-    password: z.string().min(6, "Password must be at least 6 characters"),
+    password: z.string().min(12, "Password must be at least 12 characters"),
     confirmPassword: z.string(),
   })
   .refine((data) => data.password === data.confirmPassword, {
@@ -30,7 +29,6 @@ type RegisterFormData = z.infer<typeof registerSchema>;
 export const Register = () => {
   const router = useRouter();
   const { mutate, isPending } = useRegister();
-  const { setUser } = useApp();
 
   const {
     register,
@@ -44,17 +42,8 @@ export const Register = () => {
     mutate(
       { name: data.name, email: data.email, password: data.password },
       {
-        onSuccess: (data) => {
-          const userName =
-            data.user.name?.trim() || data.user.email.split("@")[0];
-          setUser({
-            id: data.user.id,
-            name: userName,
-            email: data.user.email,
-            role: data.user.role,
-            avatar: "",
-          });
-          toast.success("Registration successful!");
+        onSuccess: () => {
+          toast.success("Account created successfully!");
           router.push(ADMIN_HOME_PATH);
         },
         onError: (error) => {

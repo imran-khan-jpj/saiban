@@ -34,7 +34,12 @@ export class ApiError extends Error {
 
 const handleUnauthorized = () => {
   if (typeof window !== "undefined") {
-    window.location.href = "/login";
+    try {
+      window.localStorage.removeItem("user");
+    } catch {
+      // Ignore storage access errors in private mode.
+    }
+    window.location.href = "/login?expired=1";
   }
 };
 

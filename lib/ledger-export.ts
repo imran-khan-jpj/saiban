@@ -98,11 +98,30 @@ export function buildLedgerFileName(
   return options.extension ? `${base}.${options.extension}` : base;
 }
 
+const CSV_FORMULA_PREFIX = /^[=+\-@\t\r]/;
+const SIGNED_NUMBER_LITERAL = /^[+-]?\d+(?:\.\d+)?$/;
+
 /**
- * RFC 4180 CSV cell escaping.
+ * RFC 4180 CSV cell escaping with spreadsheet formula-injection neutralization.
+ * Prefixes string cells starting with `=`, `+`, `-`, `@`, `\t`, or `\r` with
+ * a leading single quote (`'`) unless explicitly marked as a signed numeric
+ * column (e.g. `Amount (PKR)`).
  */
-export function escapeCsvCell(value: string | number | null | undefined): string {
-  const str = value == null ? "" : String(value);
+export function escapeCsvCell(
+  value: string | number | null | undefined,
+  options?: { allowSignedNumber?: boolean },
+): string {
+  if (value == null) return "";
+  if (typeof value === "number") return String(value);
+
+  let str = String(value);
+  if (
+    CSV_FORMULA_PREFIX.test(str) &&
+    !(options?.allowSignedNumber && SIGNED_NUMBER_LITERAL.test(str))
+  ) {
+    str = `'${str}`;
+  }
+
   if (/[",\r\n]/.test(str)) {
     return `"${str.replace(/"/g, '""')}"`;
   }
@@ -164,20 +183,18 @@ export function buildLedgerCsv(
     const signedAmount = entry.entryType === "debit" ? -amount : amount;
 
     return [
-      formatDate(entry.createdAt),
-      name,
-      email,
-      sourceLabel,
-      invoiceNumber ?? "",
-      note,
-      entry.entryType === "debit" ? "Debit" : "Credit",
-      signedAmount.toFixed(2),
-    ]
-      .map(escapeCsvCell)
-      .join(",");
+      escapeCsvCell(formatDate(entry.createdAt)),
+      escapeCsvCell(name),
+      escapeCsvCell(email),
+      escapeCsvCell(sourceLabel),
+      escapeCsvCell(invoiceNumber ?? ""),
+      escapeCsvCell(note),
+      escapeCsvCell(entry.entryType === "debit" ? "Debit" : "Credit"),
+      escapeCsvCell(signedAmount.toFixed(2), { allowSignedNumber: true }),
+    ].join(",");
   });
 
-  return `\uFEFF${[headers.map(escapeCsvCell).join(","), ...rows].join("\r\n")}`;
+  return `\uFEFF${[headers.map((header) => escapeCsvCell(header)).join(","), ...rows].join("\r\n")}`;
 }
 
 export function triggerCsvDownload(csvContent: string, filename: string): void {

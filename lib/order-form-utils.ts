@@ -61,6 +61,8 @@ export function validateOrderItemRow(
 
   if (!Number.isFinite(item.quantity) || item.quantity < 1) {
     errors.quantity = "Qty must be at least 1";
+  } else if (!Number.isInteger(item.quantity)) {
+    errors.quantity = "Qty must be a whole number";
   } else if (stockLimit !== undefined && item.quantity > stockLimit) {
     errors.quantity = `Exceeds stock (max ${stockLimit})`;
   }

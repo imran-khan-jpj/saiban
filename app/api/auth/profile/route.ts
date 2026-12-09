@@ -1,49 +1,79 @@
 import { cookies } from "next/headers";
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
+import { z } from "zod";
+
+import { AUTH_COOKIE_NAME, clearAuthCookie } from "@/lib/auth-cookie";
+import {
+  assertSameOrigin,
+  fetchUpstream,
+  getApiUrl,
+  noStoreJson,
+  sanitizeUpstreamError,
+} from "@/lib/server-security";
 
 export const dynamic = "force-dynamic";
 
-const API_URL = process.env.API_URL ?? process.env.NEXT_PUBLIC_API_URL;
+const profilePayloadSchema = z.object({
+  name: z.string().trim().min(2, "Name must be at least 2 characters").max(120),
+});
 
 export async function PATCH(request: NextRequest) {
-  if (!API_URL) {
-    return NextResponse.json(
+  const csrfError = assertSameOrigin(request);
+  if (csrfError) return csrfError;
+
+  const apiUrl = getApiUrl();
+  if (!apiUrl) {
+    return noStoreJson(
       { message: "API_URL is not configured on the server" },
       { status: 500 },
     );
   }
 
   const cookieStore = await cookies();
-  const authToken = cookieStore.get("auth-token")?.value;
+  const authToken = cookieStore.get(AUTH_COOKIE_NAME)?.value;
   if (!authToken) {
-    return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
+    return noStoreJson({ message: "Unauthorized" }, { status: 401 });
   }
 
-  let payload: unknown;
+  let rawBody: unknown;
   try {
-    payload = await request.json();
+    rawBody = await request.json();
   } catch {
-    return NextResponse.json(
-      { message: "Invalid JSON body" },
+    return noStoreJson({ message: "Invalid JSON body" }, { status: 400 });
+  }
+
+  const parsed = profilePayloadSchema.safeParse(rawBody);
+  if (!parsed.success) {
+    return noStoreJson(
+      { message: parsed.error.issues[0]?.message ?? "Invalid profile payload" },
       { status: 400 },
     );
   }
 
-  const upstream = await fetch(`${API_URL}/api/auth/profile`, {
+  const upstreamResult = await fetchUpstream(`${apiUrl}/api/auth/profile`, {
     method: "PATCH",
     headers: {
       "Content-Type": "application/json",
       Authorization: `Bearer ${authToken}`,
     },
-    body: JSON.stringify(payload),
-    cache: "no-store",
+    body: JSON.stringify({ name: parsed.data.name }),
   });
 
+  if (!upstreamResult.ok) {
+    return upstreamResult.errorResponse;
+  }
+
+  const upstream = upstreamResult.response;
   const data = await upstream.json().catch(() => ({}));
 
   if (!upstream.ok) {
-    return NextResponse.json(data, { status: upstream.status });
+    if (upstream.status === 401) {
+      await clearAuthCookie();
+    }
+    return noStoreJson(sanitizeUpstreamError(upstream.status, data), {
+      status: upstream.status,
+    });
   }
 
-  return NextResponse.json(data);
+  return noStoreJson(data);
 }

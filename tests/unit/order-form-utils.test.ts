@@ -41,9 +41,12 @@ describe("order-form-utils", () => {
       ).toEqual({});
     });
 
-    it("flags quantity <= 0 or exceeding available stock", () => {
+    it("flags quantity <= 0, non-integer, or exceeding available stock", () => {
       expect(validateOrderItemRow(baseItem({ quantity: 0 }), 10)).toEqual({
         quantity: "Qty must be at least 1",
+      });
+      expect(validateOrderItemRow(baseItem({ quantity: 1.5 }), 10)).toEqual({
+        quantity: "Qty must be a whole number",
       });
       expect(validateOrderItemRow(baseItem({ quantity: 15 }), 10)).toEqual({
         quantity: "Exceeds stock (max 10)",

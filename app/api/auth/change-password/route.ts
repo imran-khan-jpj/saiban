@@ -1,55 +1,103 @@
 import { cookies } from "next/headers";
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
+import { z } from "zod";
 
-import { setAuthCookie } from "@/lib/auth-cookie";
+import {
+  AUTH_COOKIE_NAME,
+  clearAuthCookie,
+  setAuthCookie,
+} from "@/lib/auth-cookie";
+import {
+  assertSameOrigin,
+  fetchUpstream,
+  getApiUrl,
+  noStoreJson,
+  sanitizeUpstreamError,
+} from "@/lib/server-security";
 
 export const dynamic = "force-dynamic";
 
-const API_URL = process.env.API_URL ?? process.env.NEXT_PUBLIC_API_URL;
+const changePasswordPayloadSchema = z.object({
+  currentPassword: z
+    .string()
+    .min(1, "Current password is required")
+    .max(256),
+  newPassword: z
+    .string()
+    .min(12, "New password must be at least 12 characters")
+    .max(256),
+});
 
 export async function POST(request: NextRequest) {
-  if (!API_URL) {
-    return NextResponse.json(
+  const csrfError = assertSameOrigin(request);
+  if (csrfError) return csrfError;
+
+  const apiUrl = getApiUrl();
+  if (!apiUrl) {
+    return noStoreJson(
       { message: "API_URL is not configured on the server" },
       { status: 500 },
     );
   }
 
   const cookieStore = await cookies();
-  const authToken = cookieStore.get("auth-token")?.value;
+  const authToken = cookieStore.get(AUTH_COOKIE_NAME)?.value;
   if (!authToken) {
-    return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
+    return noStoreJson({ message: "Unauthorized" }, { status: 401 });
   }
 
-  let payload: unknown;
+  let rawBody: unknown;
   try {
-    payload = await request.json();
+    rawBody = await request.json();
   } catch {
-    return NextResponse.json(
-      { message: "Invalid JSON body" },
+    return noStoreJson({ message: "Invalid JSON body" }, { status: 400 });
+  }
+
+  const parsed = changePasswordPayloadSchema.safeParse(rawBody);
+  if (!parsed.success) {
+    return noStoreJson(
+      {
+        message:
+          parsed.error.issues[0]?.message ?? "Invalid password change payload",
+      },
       { status: 400 },
     );
   }
 
-  const upstream = await fetch(`${API_URL}/api/auth/change-password`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${authToken}`,
+  const upstreamResult = await fetchUpstream(
+    `${apiUrl}/api/auth/change-password`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${authToken}`,
+      },
+      body: JSON.stringify({
+        currentPassword: parsed.data.currentPassword,
+        newPassword: parsed.data.newPassword,
+      }),
     },
-    body: JSON.stringify(payload),
-    cache: "no-store",
-  });
+  );
 
+  if (!upstreamResult.ok) {
+    return upstreamResult.errorResponse;
+  }
+
+  const upstream = upstreamResult.response;
   const data = await upstream.json().catch(() => ({}));
 
   if (!upstream.ok) {
-    return NextResponse.json(data, { status: upstream.status });
+    if (upstream.status === 401) {
+      await clearAuthCookie();
+    }
+    return noStoreJson(sanitizeUpstreamError(upstream.status, data), {
+      status: upstream.status,
+    });
   }
 
   const accessToken: string | undefined = data?.access_token;
   if (!accessToken) {
-    return NextResponse.json(
+    return noStoreJson(
       { message: "Change password response missing access_token" },
       { status: 502 },
     );
@@ -57,5 +105,5 @@ export async function POST(request: NextRequest) {
 
   await setAuthCookie(accessToken);
 
-  return NextResponse.json({ message: data.message });
+  return noStoreJson({ message: data.message });
 }
