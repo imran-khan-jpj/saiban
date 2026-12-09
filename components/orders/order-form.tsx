@@ -50,6 +50,7 @@ import {
 import {
   cn,
   formatCurrency,
+  formatProductName,
   formatPercent,
   getMarginPercent,
   parseCurrency,
@@ -633,7 +634,7 @@ export function OrderForm({
                                   <span className="flex min-w-0 items-center gap-1.5">
                                     <span className="truncate">
                                       {selectedProduct
-                                        ? selectedProduct.name
+                                        ? formatProductName(selectedProduct.name)
                                         : "Select product..."}
                                     </span>
                                     {selectedProduct?.expiry && (
@@ -698,7 +699,7 @@ export function OrderForm({
                                             <div className="min-w-0 flex-1">
                                               <div className="flex items-center justify-between gap-2">
                                                 <span className="truncate font-medium">
-                                                  {product.name}
+                                                  {formatProductName(product.name)}
                                                 </span>
                                                 <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
                                                   {formatCurrency(

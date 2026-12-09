@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { AdminDetailBreadcrumb } from "@/components/admin/shared/detail-breadcrumb";
 import { resolveCustomerDetailNav } from "@/lib/admin-navigation";
 import { mapCustomerToBusinessFields } from "@/lib/customer-utils";
+import { formatLocation } from "@/lib/utils";
 import { CustomerAvatar } from "./customer-avatar";
 
 interface CustomerProfileHeaderProps {
@@ -44,9 +45,11 @@ export function CustomerProfileHeader({
   const searchParams = useSearchParams();
   const mapped = mapCustomerToBusinessFields({ firstName, lastName, city });
   const displayName = mapped.businessName || firstName;
-  const address = [streetAddress, mapped.city || city, state]
-    .filter(Boolean)
-    .join(", ");
+  const address = formatLocation({
+    streetAddress,
+    city: mapped.city || city,
+    state,
+  });
   const nav = resolveCustomerDetailNav(searchParams, displayName);
 
   return (

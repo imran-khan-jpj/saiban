@@ -7,7 +7,13 @@ import {
   formatDiscountAmount,
   ORDER_SUMMARY_LABELS,
 } from "@/lib/order-summary";
-import { formatCurrency, formatDate, parseCurrency } from "@/lib/utils";
+import {
+  formatCurrency,
+  formatDate,
+  formatLocation,
+  formatProductName,
+  parseCurrency,
+} from "@/lib/utils";
 
 interface InvoicePrintSheetProps {
   order: Order;
@@ -39,12 +45,11 @@ export function InvoicePrintSheet({
     state?: string;
   };
 
-  const addressParts = [
-    customer.streetAddress,
-    customer.city,
-    customer.state,
-  ].filter(Boolean);
-  const address = addressParts.join(", ");
+  const address = formatLocation({
+    streetAddress: customer.streetAddress,
+    city: customer.city,
+    state: customer.state,
+  });
 
   const balance = order.invoiceBalanceSummary;
   const trimmedNote = customNote?.trim() ?? "";
@@ -220,7 +225,7 @@ export function InvoicePrintSheet({
                     {index + 1}
                   </td>
                   <td className="border-r border-[#e2e8f0] px-1.5 py-1.5 text-left align-middle font-bold text-[#0f172a] [overflow-wrap:anywhere]">
-                    {item.productId.name}
+                    {formatProductName(item.productId.name)}
                   </td>
                   <td className="border-r border-[#e2e8f0] px-1.5 py-1.5 text-left align-middle text-[#334155] [overflow-wrap:anywhere]">
                     {item.productId.batchNo || "-"}

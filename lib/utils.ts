@@ -133,32 +133,35 @@ export function formatPercent(value: number): string {
 }
 
 /**
- * Format a number as PKR currency with proper formatting
+ * Single source of truth for the display currency prefix across the admin panel.
+ */
+export const CURRENCY_PREFIX = "Rs.";
+
+/**
+ * Format a number as currency with a consistent `Rs.` prefix and 2 decimal places.
  * @param amount - Number or decimal string from API/forms
- * @returns Formatted currency string (e.g., "PKR 1,000.00" or "PKR 250.50")
+ * @returns Formatted currency string (e.g., "Rs. 1,000.00" or "-Rs. 250.50")
  */
 export function formatCurrency(amount: CurrencyAmount): string {
-  return new Intl.NumberFormat("en-PK", {
-    style: "currency",
-    currency: "PKR",
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(parseCurrency(amount));
+  const num = parseCurrency(amount);
+  const sign = num < 0 ? "-" : "";
+  return `${sign}${CURRENCY_PREFIX} ${formatAmount(Math.abs(num))}`;
 }
 
 /**
- * Format a number as PKR currency rounded to whole rupees (no decimals)
+ * Format a number as currency rounded to whole rupees (no decimals) with the
+ * consistent `Rs.` prefix.
  * @param amount - Number or decimal string from API/forms
- * @returns Formatted currency string (e.g., "Rs 10,188,409")
+ * @returns Formatted currency string (e.g., "Rs. 10,188,409")
  */
 export function formatCurrencyWhole(amount: CurrencyAmount): string {
   const rounded = Math.round(parseCurrency(amount)) || 0;
-  return new Intl.NumberFormat("en-PK", {
-    style: "currency",
-    currency: "PKR",
+  const sign = rounded < 0 ? "-" : "";
+  const formatted = Math.abs(rounded).toLocaleString("en-US", {
     minimumFractionDigits: 0,
     maximumFractionDigits: 0,
-  }).format(rounded);
+  });
+  return `${sign}${CURRENCY_PREFIX} ${formatted}`;
 }
 
 /**
@@ -180,4 +183,126 @@ export function parseDateFromInput(date: string): string {
   if (!date) return "";
   const parsed = dayjs(date, "DD-MMM-YYYY");
   return parsed.isValid() ? parsed.format("YYYY-MM-DD") : "";
+}
+
+const LOCATION_ACRONYMS = new Set([
+  "KPK",
+  "ICT",
+  "AJK",
+  "GB",
+  "DHA",
+  "PWD",
+  "GT",
+  "II",
+  "III",
+  "IV",
+  "VI",
+  "VII",
+  "VIII",
+  "IX",
+]);
+
+function capitalizeLocationSegment(segment: string): string {
+  if (!segment) return segment;
+  const upper = segment.toUpperCase();
+  if (LOCATION_ACRONYMS.has(upper)) return upper;
+  if (/\d/.test(segment)) {
+    return segment.replace(/[a-zA-Z]+/g, (letters) => letters.toUpperCase());
+  }
+  return segment.charAt(0).toUpperCase() + segment.slice(1).toLowerCase();
+}
+
+/**
+ * Normalize a single location field (city, province/state, or street address)
+ * into clean title case on render without mutating stored values.
+ */
+export function formatLocationPart(value?: string | null): string {
+  if (!value) return "";
+  const trimmed = value.trim().replace(/\s+/g, " ");
+  if (!trimmed) return "";
+
+  return trimmed
+    .split(" ")
+    .map((word) =>
+      word
+        .split(/([-/.])/)
+        .map((part) =>
+          /^[-/.]$/.test(part) ? part : capitalizeLocationSegment(part),
+        )
+        .join(""),
+    )
+    .join(" ");
+}
+
+/**
+ * Format an address or `City, Province` location string with clean title-casing
+ * on render without mutating stored raw values.
+ */
+export function formatLocation(location: {
+  streetAddress?: string | null;
+  city?: string | null;
+  state?: string | null;
+}): string {
+  return [
+    formatLocationPart(location.streetAddress),
+    formatLocationPart(location.city),
+    formatLocationPart(location.state),
+  ]
+    .filter(Boolean)
+    .join(", ");
+}
+
+const METRIC_UNIT_RE =
+  /^(\d+(?:\.\d+)?)(ml|mg|gm|g|kg|l|mcg|iu|tab|tabs|cap|caps)$/i;
+const POTENCY_OR_CODE_RE =
+  /^(?:(\d+(?:\.\d+)?)(x|c|m|lm|cm)|([a-z]{1,2})(\d+))$/i;
+
+function formatProductToken(token: string): string {
+  if (!token) return token;
+
+  const metricMatch = token.match(METRIC_UNIT_RE);
+  if (metricMatch) {
+    return `${metricMatch[1]}${metricMatch[2].toLowerCase()}`;
+  }
+
+  if (POTENCY_OR_CODE_RE.test(token)) {
+    return token.toUpperCase();
+  }
+
+  const upper = token.toUpperCase();
+  if (upper === "Q" || upper === "CM" || upper === "LM") {
+    return upper;
+  }
+
+  const isAllUpper =
+    token === token.toUpperCase() && token !== token.toLowerCase();
+  const isAllLower =
+    token === token.toLowerCase() && token !== token.toUpperCase();
+  if (!isAllUpper && !isAllLower) {
+    return token;
+  }
+
+  return token.charAt(0).toUpperCase() + token.slice(1).toLowerCase();
+}
+
+/**
+ * Normalize a product name on render for consistent display casing without
+ * mutating stored raw values (e.g. "AKINCA 30ML" -> "Akinca 30ml").
+ */
+export function formatProductName(name?: string | null): string {
+  if (!name) return "";
+  const trimmed = name.trim().replace(/\s+/g, " ");
+  if (!trimmed) return "";
+
+  return trimmed
+    .split(" ")
+    .map((word) =>
+      word
+        .split(/([-/.()])/)
+        .map((part) =>
+          /^[-/.()]$/.test(part) ? part : formatProductToken(part),
+        )
+        .join(""),
+    )
+    .join(" ");
 }

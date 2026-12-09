@@ -12,7 +12,8 @@ import {
 import { useGetAllProducts } from "@/app/api/products/use-get-all";
 import type { Product } from "@/app/api/products/use-get-all";
 import { ADMIN_ROUTES } from "@/lib/admin-routes";
-import { cn } from "@/lib/utils";
+import { StatusBadge } from "@/components/common/status-badge";
+import { formatProductName } from "@/lib/utils";
 
 interface InventoryRowProps {
   product: Product;
@@ -24,22 +25,18 @@ function InventoryRow({ product, tone }: InventoryRowProps) {
     <li className="flex items-center justify-between py-3">
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-semibold text-foreground">
-          {product.name}
+          {formatProductName(product.name)}
         </p>
         <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
           {product.size} {product.packType} · Threshold {product.lowStockThreshold}
         </p>
       </div>
-      <span
-        className={cn(
-          "shrink-0 rounded-full px-2.5 py-1 text-xs font-medium tabular-nums",
-          tone === "warn"
-            ? "bg-orange-100 text-orange-700 dark:bg-orange-950/40 dark:text-orange-300"
-            : "bg-red-100 text-red-700 dark:bg-red-950/40 dark:text-red-300",
-        )}
+      <StatusBadge
+        variant={tone === "warn" ? "warning" : "danger"}
+        className="shrink-0 tabular-nums"
       >
         {product.quantityInStock} in stock
-      </span>
+      </StatusBadge>
     </li>
   );
 }
@@ -88,18 +85,26 @@ export function InventoryAlerts() {
             className="data-[state=active]:bg-muted data-[state=active]:shadow-none rounded-md px-3 py-1.5 text-sm font-medium"
           >
             Low stock
-            <span className="ml-2 rounded-full bg-orange-100 px-1.5 text-[10px] font-semibold tabular-nums text-orange-700 dark:bg-orange-950/40 dark:text-orange-300">
+            <StatusBadge
+              variant="warning"
+              size="sm"
+              className="ml-2 px-1.5 py-0 text-[10px] font-semibold tabular-nums"
+            >
               {lowTotal}
-            </span>
+            </StatusBadge>
           </TabsTrigger>
           <TabsTrigger
             value="out"
             className="data-[state=active]:bg-muted data-[state=active]:shadow-none rounded-md px-3 py-1.5 text-sm font-medium"
           >
             Out of stock
-            <span className="ml-2 rounded-full bg-red-100 px-1.5 text-[10px] font-semibold tabular-nums text-red-700 dark:bg-red-950/40 dark:text-red-300">
+            <StatusBadge
+              variant="danger"
+              size="sm"
+              className="ml-2 px-1.5 py-0 text-[10px] font-semibold tabular-nums"
+            >
               {outTotal}
-            </span>
+            </StatusBadge>
           </TabsTrigger>
         </TabsList>
 

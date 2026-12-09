@@ -19,6 +19,10 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { CustomerCombobox } from "@/components/admin/ledgers/customer-combobox";
+import {
+  StatusBadge,
+  type StatusBadgeVariant,
+} from "@/components/common/status-badge";
 import { useGetCustomerById } from "@/app/api/customers/use-get-by-id";
 import {
   computeBalanceAfterPayment,
@@ -28,6 +32,7 @@ import {
 } from "@/lib/payment-balance";
 import {
   cn,
+  CURRENCY_PREFIX,
   formatCurrency,
   parseCurrency,
   roundCurrency,
@@ -47,7 +52,7 @@ const paymentFormSchema = z.object({
     )
     .refine(
       (value) => parseFloat(value) >= 0.01,
-      "Amount must be at least PKR 0.01",
+      `Amount must be at least ${formatCurrency(0.01)}`,
     ),
   paymentMethod: z.enum(["cash", "jazzcash", "easypaisa", "bank_transfer"]),
   note: z.string(),
@@ -130,25 +135,21 @@ const PAYMENT_METHODS: {
 
 const BALANCE_META: Record<
   BalanceDirection,
-  { label: string; dot: string; pill: string; amountClass: string }
+  { label: string; variant: StatusBadgeVariant; amountClass: string }
 > = {
   settled: {
     label: "Settled",
-    dot: "bg-gray-400",
-    pill: "bg-gray-100 text-gray-700 dark:bg-gray-900/40 dark:text-gray-300",
+    variant: "neutral",
     amountClass: "text-foreground",
   },
   we_owe_customer: {
     label: "Advance",
-    dot: "bg-emerald-500",
-    pill:
-      "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300",
+    variant: "success",
     amountClass: "text-emerald-600 dark:text-emerald-400",
   },
   customer_owes: {
     label: "Pending payment",
-    dot: "bg-red-500",
-    pill: "bg-red-100 text-red-700 dark:bg-red-950/40 dark:text-red-300",
+    variant: "danger",
     amountClass: "text-red-600 dark:text-red-400",
   },
 };
@@ -291,17 +292,9 @@ export function PaymentForm({
             Current Outstanding Balance
           </span>
           {hasBalance && (
-            <span
-              className={cn(
-                "inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[10px] font-medium",
-                currentTone.pill,
-              )}
-            >
-              <span
-                className={cn("h-1.5 w-1.5 rounded-full", currentTone.dot)}
-              />
+            <StatusBadge variant={currentTone.variant} size="sm" dot>
               {currentTone.label}
-            </span>
+            </StatusBadge>
           )}
         </div>
 
@@ -336,7 +329,7 @@ export function PaymentForm({
         <div className="flex items-center gap-2">
           <div className="relative flex-1">
             <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-medium text-muted-foreground">
-              PKR
+              {CURRENCY_PREFIX}
             </span>
             <Input
               id="amount"
@@ -437,15 +430,9 @@ export function PaymentForm({
             </span>
           </div>
           <div className="flex items-center gap-2">
-            <span
-              className={cn(
-                "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium",
-                afterTone.pill,
-              )}
-            >
-              <span className={cn("h-1.5 w-1.5 rounded-full", afterTone.dot)} />
+            <StatusBadge variant={afterTone.variant} size="sm" dot>
               {afterTone.label}
-            </span>
+            </StatusBadge>
             <span
               className={cn(
                 "text-sm font-semibold tabular-nums tracking-tight",

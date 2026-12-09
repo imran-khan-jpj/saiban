@@ -44,7 +44,7 @@ import { useCustomerBalancesLookup } from "@/app/api/customers/use-customer-bala
 import { useCreateCustomer } from "@/app/api/customers/use-create";
 import { useUpdateCustomer } from "@/app/api/customers/use-update";
 import { useDeleteCustomer } from "@/app/api/customers/use-delete";
-import { formatCurrency, formatDate } from "@/lib/utils";
+import { formatCurrency, formatDate, formatLocation } from "@/lib/utils";
 import { mapCustomerToBusinessFields } from "@/lib/customer-utils";
 import {
   matchesCustomerSearch,
@@ -318,10 +318,11 @@ export function Customers() {
         cell: ({ row }) => {
           const c = row.original;
           const mapped = mapCustomerToBusinessFields(c);
-          const address = [c.streetAddress, mapped.city || c.city, c.state]
-            .filter(Boolean)
-            .join(", ")
-            .trim();
+          const address = formatLocation({
+            streetAddress: c.streetAddress,
+            city: mapped.city || c.city,
+            state: c.state,
+          });
           if (!address) {
             return <span className="text-xs text-muted-foreground">—</span>;
           }

@@ -9,6 +9,7 @@ import {
 } from "@tabler/icons-react";
 import { CustomerAvatar } from "@/components/admin/customers/customer-avatar";
 import { buildCustomerDetailHref } from "@/lib/admin-navigation";
+import { formatLocation } from "@/lib/utils";
 import type { Order } from "@/app/api/orders/use-get-all";
 
 interface OrderCustomerCardProps {
@@ -23,9 +24,11 @@ export function OrderCustomerCard({
   orderLabel,
 }: OrderCustomerCardProps) {
   const fullName = `${customer.firstName} ${customer.lastName ?? ""}`.trim();
-  const address = [customer.streetAddress, customer.city, customer.state]
-    .filter(Boolean)
-    .join(", ");
+  const address = formatLocation({
+    streetAddress: customer.streetAddress,
+    city: customer.city,
+    state: customer.state,
+  });
   const customerHref = buildCustomerDetailHref(
     customer._id,
     orderId ? { from: "order", orderId, orderLabel } : { from: "orders" },

@@ -41,6 +41,7 @@ import {
   formatCurrency,
   formatDate,
   formatPercent,
+  formatProductName,
   getMarginPercent,
   parseCurrency,
 } from "@/lib/utils";
@@ -230,7 +231,7 @@ export function Products() {
         cell: ({ row }) => (
           <div className="min-w-0">
             <p className="truncate text-sm font-semibold text-foreground">
-              {row.original.name}
+              {formatProductName(row.original.name)}
             </p>
             <p className="mt-0.5 truncate text-xs text-muted-foreground tabular-nums">
               {row.original.size} {row.original.packType}
