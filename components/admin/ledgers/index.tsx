@@ -326,6 +326,7 @@ export function Ledgers() {
                         onClick={() =>
                           router.push(buildCustomerLedgerHref(c._id))
                         }
+                        title={fullName}
                         className="block w-full text-left truncate text-sm font-semibold text-foreground hover:underline underline-offset-4"
                       >
                         {fullName}
@@ -337,7 +338,10 @@ export function Ledgers() {
                   </Tooltip>
                 </TooltipProvider>
                 {c.email && (
-                  <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                  <p
+                    className="mt-0.5 truncate text-xs text-muted-foreground"
+                    title={c.email}
+                  >
                     {c.email}
                   </p>
                 )}

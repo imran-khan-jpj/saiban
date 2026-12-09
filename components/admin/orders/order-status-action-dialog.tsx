@@ -76,7 +76,10 @@ export function OrderStatusActionDialog({
             </div>
             <div className="flex items-baseline justify-between gap-4">
               <dt className="text-muted-foreground">Customer</dt>
-              <dd className="truncate font-medium text-foreground">
+              <dd
+                className="truncate font-medium text-foreground"
+                title={target.customerName}
+              >
                 {target.customerName}
               </dd>
             </div>

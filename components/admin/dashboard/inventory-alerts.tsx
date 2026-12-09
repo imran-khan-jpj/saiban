@@ -21,11 +21,15 @@ interface InventoryRowProps {
 }
 
 function InventoryRow({ product, tone }: InventoryRowProps) {
+  const productName = formatProductName(product.name);
   return (
-    <li className="flex items-center justify-between py-3">
+    <li className="flex items-center justify-between gap-3 py-3">
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-semibold text-foreground">
-          {formatProductName(product.name)}
+        <p
+          className="truncate text-sm font-semibold text-foreground"
+          title={productName}
+        >
+          {productName}
         </p>
         <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
           {product.size} {product.packType} · Threshold {product.lowStockThreshold}

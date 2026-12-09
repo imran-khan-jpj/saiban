@@ -49,12 +49,19 @@ export function AdminDetailBreadcrumb({
               <BreadcrumbItem>
                 {item.href ? (
                   <BreadcrumbLink asChild>
-                    <Link href={item.href} className="truncate max-w-[200px]">
+                    <Link
+                      href={item.href}
+                      title={item.label}
+                      className="truncate max-w-[200px]"
+                    >
                       {item.label}
                     </Link>
                   </BreadcrumbLink>
                 ) : (
-                  <BreadcrumbPage className="font-medium text-foreground truncate max-w-[240px]">
+                  <BreadcrumbPage
+                    title={item.label}
+                    className="font-medium text-foreground truncate max-w-[240px]"
+                  >
                     {item.label}
                   </BreadcrumbPage>
                 )}

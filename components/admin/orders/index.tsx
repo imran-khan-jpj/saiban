@@ -272,6 +272,7 @@ export function Orders() {
             <Link
               href={`/admin/orders/${row.original._id}`}
               onClick={(e) => e.stopPropagation()}
+              title={invoiceLabel}
               className="inline-block truncate font-mono text-sm font-semibold text-foreground hover:underline underline-offset-4"
             >
               {invoiceLabel}
@@ -301,6 +302,7 @@ export function Orders() {
                       <Link
                         href={buildCustomerDetailHref(c._id, { from: "orders" })}
                         onClick={(e) => e.stopPropagation()}
+                        title={fullName}
                         className="block w-full text-left truncate text-sm font-semibold text-foreground hover:underline underline-offset-4"
                       >
                         {fullName}
@@ -312,7 +314,10 @@ export function Orders() {
                   </Tooltip>
                 </TooltipProvider>
                 {c.email && (
-                  <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                  <p
+                    className="mt-0.5 truncate text-xs text-muted-foreground"
+                    title={c.email}
+                  >
                     {c.email}
                   </p>
                 )}

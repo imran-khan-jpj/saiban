@@ -119,7 +119,9 @@ export function CustomerCombobox({
               ) : (
                 <IconUser className="h-3.5 w-3.5 text-muted-foreground" />
               )}
-              <span className="truncate text-sm font-normal">{labelText}</span>
+              <span className="truncate text-sm font-normal" title={labelText}>
+                {labelText}
+              </span>
             </span>
             <IconChevronDown className="h-4 w-4 shrink-0 opacity-50" />
           </Button>
@@ -162,11 +164,17 @@ export function CustomerCombobox({
                         size="sm"
                       />
                       <div className="ml-2 min-w-0 flex-1">
-                        <p className="truncate text-sm font-medium">
+                        <p
+                          className="truncate text-sm font-medium"
+                          title={fullName}
+                        >
                           {fullName}
                         </p>
                         {c.email && (
-                          <p className="truncate text-xs text-muted-foreground">
+                          <p
+                            className="truncate text-xs text-muted-foreground"
+                            title={c.email}
+                          >
                             {c.email}
                           </p>
                         )}

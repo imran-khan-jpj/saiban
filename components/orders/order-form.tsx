@@ -423,7 +423,9 @@ export function OrderForm({
                         errors.customer && "border-destructive",
                       )}
                     >
-                      <span className="truncate">{activeCustomerLabel}</span>
+                      <span className="truncate" title={activeCustomerLabel}>
+                        {activeCustomerLabel}
+                      </span>
                       <IconSelector className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                     </Button>
                   </PopoverTrigger>
@@ -459,11 +461,17 @@ export function OrderForm({
                                 )}
                               />
                               <div className="min-w-0 flex-1">
-                                <p className="truncate text-sm font-medium">
+                                <p
+                                  className="truncate text-sm font-medium"
+                                  title={`${customer.firstName} ${customer.lastName ?? ""}`.trim()}
+                                >
                                   {customer.firstName} {customer.lastName}
                                 </p>
                                 {customer.email && (
-                                  <p className="truncate text-xs text-muted-foreground">
+                                  <p
+                                    className="truncate text-xs text-muted-foreground"
+                                    title={customer.email}
+                                  >
                                     {customer.email}
                                   </p>
                                 )}
@@ -632,7 +640,16 @@ export function OrderForm({
                                   )}
                                 >
                                   <span className="flex min-w-0 items-center gap-1.5">
-                                    <span className="truncate">
+                                    <span
+                                      className="truncate"
+                                      title={
+                                        selectedProduct
+                                          ? formatProductName(
+                                              selectedProduct.name,
+                                            )
+                                          : undefined
+                                      }
+                                    >
                                       {selectedProduct
                                         ? formatProductName(selectedProduct.name)
                                         : "Select product..."}
@@ -698,7 +715,12 @@ export function OrderForm({
                                             />
                                             <div className="min-w-0 flex-1">
                                               <div className="flex items-center justify-between gap-2">
-                                                <span className="truncate font-medium">
+                                                <span
+                                                  className="truncate font-medium"
+                                                  title={formatProductName(
+                                                    product.name,
+                                                  )}
+                                                >
                                                   {formatProductName(product.name)}
                                                 </span>
                                                 <span className="shrink-0 text-xs tabular-nums text-muted-foreground">

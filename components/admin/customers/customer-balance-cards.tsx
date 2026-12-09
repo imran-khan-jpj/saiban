@@ -35,14 +35,15 @@ function BalanceCard({ amount, direction, isLoading }: BalanceCardProps) {
 
   return (
     <div className="rounded-xl border bg-card px-5 py-5">
-      <div className="flex items-baseline justify-between gap-3">
-        <p className="text-sm font-medium text-muted-foreground">
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
+        <p className="whitespace-nowrap text-sm font-medium text-muted-foreground">
           Current balance
         </p>
         <StatusBadge
           variant={resolveStatusBadgeVariant(direction)}
           size="sm"
           dot
+          className="shrink-0 whitespace-nowrap"
         >
           {label}
         </StatusBadge>
