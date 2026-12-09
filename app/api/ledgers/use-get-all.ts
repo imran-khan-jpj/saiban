@@ -96,11 +96,33 @@ export const useGetAllLedgerEntries = (
   });
 };
 
-const MAX_CORPUS_PAGES = 10;
+const CORPUS_PAGE_SIZE = 100;
+const MAX_CORPUS_PAGES = 25;
+
+async function fetchLedgerEntriesPage(
+  page: number,
+  limit: number,
+  customerId?: string,
+  startDate?: string,
+  endDate?: string,
+): Promise<GetAllLedgerEntriesResponse> {
+  const params = new URLSearchParams({
+    page: page.toString(),
+    limit: limit.toString(),
+  });
+  if (customerId) params.append("customerId", customerId);
+  if (startDate) params.append("startDate", startDate);
+  if (endDate) params.append("endDate", endDate);
+
+  return getClient<GetAllLedgerEntriesResponse>({
+    url: `/api/ledger/entries?${params.toString()}`,
+  });
+}
 
 /**
- * Fetches all ledger entry pages (capped safely at `MAX_CORPUS_PAGES` × 100)
- * so client-side transaction-type filtering and column sorting work across pages.
+ * Fetches all ledger entry pages in parallel (capped safely at
+ * `MAX_CORPUS_PAGES` × 100) so client-side transaction-type filtering and
+ * column sorting work accurately across the full dataset.
  */
 export const useGetAllLedgerEntriesCorpus = (
   customerId?: string,
@@ -118,35 +140,43 @@ export const useGetAllLedgerEntriesCorpus = (
     ],
     enabled,
     queryFn: async () => {
-      const pageSize = 100;
-      const allEntries: LedgerEntry[] = [];
+      const firstPage = await fetchLedgerEntriesPage(
+        1,
+        CORPUS_PAGE_SIZE,
+        customerId,
+        startDate,
+        endDate,
+      );
+      const totalPages = Math.min(
+        Math.max(1, firstPage.pagination?.pages ?? 1),
+        MAX_CORPUS_PAGES,
+      );
+
+      if (totalPages === 1) {
+        return firstPage;
+      }
+
+      const remainingPages = await Promise.all(
+        Array.from({ length: totalPages - 1 }, (_, index) =>
+          fetchLedgerEntriesPage(
+            index + 2,
+            CORPUS_PAGE_SIZE,
+            customerId,
+            startDate,
+            endDate,
+          ),
+        ),
+      );
+
       const seenIds = new Set<string>();
-      let page = 1;
-      let totalPages = 1;
-      let total = 0;
-
-      while (page <= totalPages && page <= MAX_CORPUS_PAGES) {
-        const params = new URLSearchParams({
-          page: page.toString(),
-          limit: pageSize.toString(),
-        });
-        if (customerId) params.append("customerId", customerId);
-        if (startDate) params.append("startDate", startDate);
-        if (endDate) params.append("endDate", endDate);
-
-        const response = await getClient<GetAllLedgerEntriesResponse>({
-          url: `/api/ledger/entries?${params.toString()}`,
-        });
-
-        for (const entry of response.data ?? []) {
+      const allEntries: LedgerEntry[] = [];
+      for (const page of [firstPage, ...remainingPages]) {
+        for (const entry of page.data ?? []) {
           if (!seenIds.has(entry._id)) {
             seenIds.add(entry._id);
             allEntries.push(entry);
           }
         }
-        total = response.pagination?.total ?? allEntries.length;
-        totalPages = Math.max(1, response.pagination?.pages ?? 1);
-        page += 1;
       }
 
       return {
@@ -154,7 +184,7 @@ export const useGetAllLedgerEntriesCorpus = (
         pagination: {
           page: 1,
           limit: allEntries.length,
-          total,
+          total: firstPage.pagination?.total ?? allEntries.length,
           pages: 1,
         },
       };

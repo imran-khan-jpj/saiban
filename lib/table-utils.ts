@@ -1,5 +1,6 @@
 import dayjs from "dayjs";
 import type { SortingState } from "@tanstack/react-table";
+import { parseCurrency, type CurrencyAmount } from "@/lib/utils";
 
 export type SortValue = number | string | null | undefined;
 
@@ -220,6 +221,74 @@ export function matchesLedgerTransactionType(
     default:
       return true;
   }
+}
+
+/**
+ * Compute the true signed numeric amount for a ledger entry so sorting
+ * matches the displayed `−` (debit) and `+` (credit) values:
+ * debits are negative, credits are positive.
+ */
+export function getSignedLedgerAmount(entry: {
+  entryType?: string | null;
+  amount: CurrencyAmount;
+}): number {
+  const magnitude = Math.abs(parseCurrency(entry.amount));
+  const isDebit = (entry.entryType ?? "").toLowerCase() === "debit";
+  return isDebit ? -magnitude : magnitude;
+}
+
+// ---------------------------------------------------------------------------
+// Pagination count resolution (prevents flashing "of 10" while corpus loads)
+// ---------------------------------------------------------------------------
+
+export interface PaginationCountInput {
+  useClientCorpus: boolean;
+  isCorpusReady: boolean;
+  isClientFiltered: boolean;
+  filteredLength: number;
+  corpusTotal?: number;
+  paginatedTotal?: number;
+  paginatedPages?: number;
+  pageSize: number;
+}
+
+export interface ResolvedPaginationCounts {
+  totalCount: number;
+  pageCount: number | undefined;
+}
+
+/**
+ * Resolve `totalCount` and `pageCount` without overwriting accurate server
+ * pagination totals with the current page's 10 rows while the full corpus
+ * query is still in flight.
+ */
+export function resolveTablePaginationCounts(
+  input: PaginationCountInput,
+): ResolvedPaginationCounts {
+  const {
+    useClientCorpus,
+    isCorpusReady,
+    isClientFiltered,
+    filteredLength,
+    corpusTotal,
+    paginatedTotal,
+    paginatedPages,
+    pageSize,
+  } = input;
+
+  if (!useClientCorpus || !isCorpusReady) {
+    return {
+      totalCount: paginatedTotal ?? 0,
+      pageCount: paginatedPages,
+    };
+  }
+
+  const totalCount = isClientFiltered
+    ? filteredLength
+    : Math.max(filteredLength, corpusTotal ?? 0);
+  const pageCount = Math.max(1, Math.ceil(filteredLength / pageSize));
+
+  return { totalCount, pageCount };
 }
 
 // ---------------------------------------------------------------------------

@@ -50,6 +50,7 @@ import {
   matchesCustomerSearch,
   parseTimestamp,
   resolveAdminTableState,
+  resolveTablePaginationCounts,
   sortRows,
 } from "@/lib/table-utils";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
@@ -129,11 +130,10 @@ export function Customers() {
   );
   const corpusQuery = useGetAllCustomersCorpus(sort, useClientCorpus);
 
-  const data = useClientCorpus
-    ? (corpusQuery.data ?? paginatedQuery.data)
-    : paginatedQuery.data;
+  const isCorpusReady = useClientCorpus && Boolean(corpusQuery.data);
+  const data = isCorpusReady ? corpusQuery.data : paginatedQuery.data;
   const isFetching = useClientCorpus
-    ? corpusQuery.isFetching
+    ? corpusQuery.isFetching || corpusQuery.isLoading
     : paginatedQuery.isFetching;
   const isError = useClientCorpus
     ? corpusQuery.isError && !data
@@ -157,23 +157,23 @@ export function Customers() {
   );
 
   const searchFilteredCustomers = React.useMemo(() => {
-    if (!isClientSearchFiltered) return allMappedCustomers;
+    if (!isCorpusReady || !isClientSearchFiltered) return allMappedCustomers;
     return allMappedCustomers.filter((customer) =>
       matchesCustomerSearch(customer, normalizedSearch),
     );
-  }, [allMappedCustomers, isClientSearchFiltered, normalizedSearch]);
+  }, [allMappedCustomers, isCorpusReady, isClientSearchFiltered, normalizedSearch]);
 
-  // Only look up balances for the full filtered corpus when sorting by balance;
-  // otherwise look up balances only for the currently visible page.
+  // Only look up balances for the full filtered corpus when sorting by balance
+  // and the corpus is ready; otherwise look up balances only for the visible page.
   const balanceLookupTargets = React.useMemo(() => {
+    if (!isCorpusReady) return searchFilteredCustomers;
     if (isSortingByBalance) return searchFilteredCustomers;
-    if (!useClientCorpus) return searchFilteredCustomers;
     const start = pagination.pageIndex * pagination.pageSize;
     return searchFilteredCustomers.slice(start, start + pagination.pageSize);
   }, [
     isSortingByBalance,
     searchFilteredCustomers,
-    useClientCorpus,
+    isCorpusReady,
     pagination.pageIndex,
     pagination.pageSize,
   ]);
@@ -182,7 +182,7 @@ export function Customers() {
     useCustomerBalancesLookup(balanceLookupTargets);
 
   const sortedCustomers = React.useMemo(() => {
-    if (sorting.length === 0) return searchFilteredCustomers;
+    if (!isCorpusReady || sorting.length === 0) return searchFilteredCustomers;
     return sortRows(searchFilteredCustomers, sorting, (customer, columnId) => {
       switch (columnId) {
         case "outstandingBalance": {
@@ -195,10 +195,10 @@ export function Customers() {
           return null;
       }
     });
-  }, [searchFilteredCustomers, sorting, balancesById]);
+  }, [isCorpusReady, searchFilteredCustomers, sorting, balancesById]);
 
   const effectivePageIndex = React.useMemo(() => {
-    if (!useClientCorpus) return pagination.pageIndex;
+    if (!isCorpusReady) return pagination.pageIndex;
     const maxPageIndex = Math.max(
       0,
       Math.ceil(sortedCustomers.length / pagination.pageSize) - 1,
@@ -206,18 +206,18 @@ export function Customers() {
     return Math.min(pagination.pageIndex, maxPageIndex);
   }, [
     sortedCustomers.length,
-    useClientCorpus,
+    isCorpusReady,
     pagination.pageIndex,
     pagination.pageSize,
   ]);
 
   const customers = React.useMemo(() => {
-    if (!useClientCorpus) return sortedCustomers;
+    if (!isCorpusReady) return sortedCustomers;
     const start = effectivePageIndex * pagination.pageSize;
     return sortedCustomers.slice(start, start + pagination.pageSize);
   }, [
     sortedCustomers,
-    useClientCorpus,
+    isCorpusReady,
     effectivePageIndex,
     pagination.pageSize,
   ]);
@@ -408,9 +408,9 @@ export function Customers() {
         header: ({ column }) => (
           <SortableHeader column={column} label="Added" />
         ),
-        size: 110,
+        size: 112,
         cell: ({ row }) => (
-          <div className="text-xs text-muted-foreground tabular-nums">
+          <div className="whitespace-nowrap pr-2 text-xs text-muted-foreground tabular-nums">
             {formatDate(row.original.createdAt)}
           </div>
         ),
@@ -418,7 +418,7 @@ export function Customers() {
       {
         id: "actions",
         header: () => <div className="text-right">Actions</div>,
-        size: 72,
+        size: 68,
         enableSorting: false,
         cell: ({ row }) => (
           <div className="flex justify-end">
@@ -477,12 +477,16 @@ export function Customers() {
     });
   };
 
-  const totalCount = useClientCorpus
-    ? sortedCustomers.length
-    : (data?.pagination.total ?? 0);
-  const pageCount = useClientCorpus
-    ? Math.max(1, Math.ceil(sortedCustomers.length / pagination.pageSize))
-    : data?.pagination.pages;
+  const { totalCount, pageCount } = resolveTablePaginationCounts({
+    useClientCorpus,
+    isCorpusReady,
+    isClientFiltered: isClientSearchFiltered,
+    filteredLength: sortedCustomers.length,
+    corpusTotal: corpusQuery.data?.pagination.total,
+    paginatedTotal: paginatedQuery.data?.pagination.total,
+    paginatedPages: paginatedQuery.data?.pagination.pages,
+    pageSize: pagination.pageSize,
+  });
   const showingFrom =
     customers.length === 0 ? 0 : effectivePageIndex * pagination.pageSize + 1;
   const showingTo = effectivePageIndex * pagination.pageSize + customers.length;
