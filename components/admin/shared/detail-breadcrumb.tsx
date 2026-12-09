@@ -13,6 +13,7 @@ import {
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
 import { Separator } from "@/components/ui/separator";
+import { TruncatedTooltip } from "@/components/common/truncated-tooltip";
 import type { BreadcrumbTrailItem } from "@/lib/admin-navigation";
 
 interface AdminDetailBreadcrumbProps {
@@ -48,22 +49,27 @@ export function AdminDetailBreadcrumb({
               {idx > 0 && <BreadcrumbSeparator />}
               <BreadcrumbItem>
                 {item.href ? (
-                  <BreadcrumbLink asChild>
-                    <Link
-                      href={item.href}
+                  <TruncatedTooltip content={item.label}>
+                    <BreadcrumbLink asChild>
+                      <Link
+                        href={item.href}
+                        title={item.label}
+                        className="truncate max-w-[200px]"
+                      >
+                        {item.label}
+                      </Link>
+                    </BreadcrumbLink>
+                  </TruncatedTooltip>
+                ) : (
+                  <TruncatedTooltip content={item.label}>
+                    <BreadcrumbPage
+                      tabIndex={0}
                       title={item.label}
-                      className="truncate max-w-[200px]"
+                      className="font-medium text-foreground truncate max-w-[240px] rounded-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                     >
                       {item.label}
-                    </Link>
-                  </BreadcrumbLink>
-                ) : (
-                  <BreadcrumbPage
-                    title={item.label}
-                    className="font-medium text-foreground truncate max-w-[240px]"
-                  >
-                    {item.label}
-                  </BreadcrumbPage>
+                    </BreadcrumbPage>
+                  </TruncatedTooltip>
                 )}
               </BreadcrumbItem>
             </React.Fragment>

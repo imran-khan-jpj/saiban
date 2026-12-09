@@ -34,7 +34,7 @@ function BalanceCard({ amount, direction, isLoading }: BalanceCardProps) {
   const isOwed = direction === "customer_owes";
 
   return (
-    <div className="rounded-xl border bg-card px-5 py-5">
+    <div className="min-w-0 rounded-xl border bg-card px-5 py-5">
       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
         <p className="whitespace-nowrap text-sm font-medium text-muted-foreground">
           Current balance
@@ -55,7 +55,7 @@ function BalanceCard({ amount, direction, isLoading }: BalanceCardProps) {
       ) : (
         <p
           className={cn(
-            "mt-2 text-3xl font-semibold tabular-nums tracking-tight",
+            "mt-2 whitespace-nowrap text-[clamp(1.1rem,1.4vw,1.5rem)] font-semibold leading-tight tabular-nums tracking-tight",
             isOwed && "text-red-600 dark:text-red-500",
           )}
         >
