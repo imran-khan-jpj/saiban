@@ -2,6 +2,10 @@
 
 import { Spinner } from "@/components/ui/spinner";
 import { KpiCard } from "@/components/admin/dashboard/kpi-card";
+import {
+  StatusBadge,
+  resolveStatusBadgeVariant,
+} from "@/components/common/status-badge";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { cn } from "@/lib/utils";
 import type { Customer } from "@/app/api/customers/use-get-by-id";
@@ -19,22 +23,6 @@ const BALANCE_LABEL: Record<string, string> = {
   customer_owes: "Pending payment",
 };
 
-const BALANCE_TONE: Record<string, { dot: string; pill: string }> = {
-  settled: {
-    dot: "bg-gray-400",
-    pill: "bg-gray-100 text-gray-700 dark:bg-gray-900/40 dark:text-gray-300",
-  },
-  we_owe_customer: {
-    dot: "bg-emerald-500",
-    pill:
-      "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300",
-  },
-  customer_owes: {
-    dot: "bg-red-500",
-    pill: "bg-red-100 text-red-700 dark:bg-red-950/40 dark:text-red-300",
-  },
-};
-
 interface BalanceCardProps {
   amount: number;
   direction: string;
@@ -42,7 +30,6 @@ interface BalanceCardProps {
 }
 
 function BalanceCard({ amount, direction, isLoading }: BalanceCardProps) {
-  const tone = BALANCE_TONE[direction] ?? BALANCE_TONE.settled;
   const label = BALANCE_LABEL[direction] ?? "Settled";
   const isOwed = direction === "customer_owes";
 
@@ -52,15 +39,13 @@ function BalanceCard({ amount, direction, isLoading }: BalanceCardProps) {
         <p className="text-sm font-medium text-muted-foreground">
           Current balance
         </p>
-        <span
-          className={cn(
-            "inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[10px] font-medium",
-            tone.pill,
-          )}
+        <StatusBadge
+          variant={resolveStatusBadgeVariant(direction)}
+          size="sm"
+          dot
         >
-          <span className={cn("h-1.5 w-1.5 rounded-full", tone.dot)} />
           {label}
-        </span>
+        </StatusBadge>
       </div>
       {isLoading ? (
         <div className="mt-3 h-9 flex items-center">

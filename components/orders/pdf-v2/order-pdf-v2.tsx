@@ -14,7 +14,13 @@ import {
   formatDiscountAmount,
   ORDER_SUMMARY_LABELS,
 } from "@/lib/order-summary";
-import { formatDate, formatCurrency, parseCurrency } from "@/lib/utils";
+import {
+  formatDate,
+  formatCurrency,
+  formatLocation,
+  formatProductName,
+  parseCurrency,
+} from "@/lib/utils";
 import { pdfV2Styles as s } from "./styles";
 
 interface OrderPDFV2Props {
@@ -84,12 +90,11 @@ export function OrderPDFV2({
     state?: string;
   };
 
-  const addressParts = [
-    customer.streetAddress,
-    customer.city,
-    customer.state,
-  ].filter(Boolean);
-  const address = addressParts.join(", ");
+  const address = formatLocation({
+    streetAddress: customer.streetAddress,
+    city: customer.city,
+    state: customer.state,
+  });
 
   const balance = order.invoiceBalanceSummary;
 
@@ -205,7 +210,7 @@ export function OrderPDFV2({
                   {index + 1}
                 </Cell>
                 <Cell column={s.colItem} strong zebra={zebra}>
-                  {item.productId.name}
+                  {formatProductName(item.productId.name)}
                 </Cell>
                 <Cell column={s.colBatchNo} zebra={zebra}>
                   {item.productId.batchNo || "-"}

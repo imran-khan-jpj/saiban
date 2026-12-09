@@ -4,6 +4,7 @@ import type { Order } from "@/app/api/orders/use-get-all";
 import {
   formatCurrency,
   formatPercent,
+  formatProductName,
   getMarginPercent,
   getProfit,
   parseCurrency,
@@ -80,7 +81,7 @@ export function OrderItemsTable({ items }: OrderItemsTableProps) {
                 <tr key={idx} className="text-sm text-foreground">
                   <td className="px-5 py-3">
                     <p className="font-medium text-foreground">
-                      {item.productId.name}
+                      {formatProductName(item.productId.name)}
                     </p>
                     <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
                       {item.productId.size} {item.productId.packType}

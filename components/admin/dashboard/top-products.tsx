@@ -4,7 +4,11 @@ import * as React from "react";
 import { Spinner } from "@/components/ui/spinner";
 import { useDashboardTopProducts } from "@/app/api/dashboard/use-dashboard-top-products";
 import { prepareTopProducts } from "@/lib/top-products";
-import { formatCurrency, formatPercent } from "@/lib/utils";
+import {
+  formatCurrency,
+  formatPercent,
+  formatProductName,
+} from "@/lib/utils";
 
 export function TopProducts() {
   const profitQuery = useDashboardTopProducts("profit", 5);
@@ -98,7 +102,7 @@ export function TopProducts() {
                 <tr key={row.productId} className="text-sm text-foreground">
                   <td className="px-5 py-3">
                     <p className="truncate font-medium text-foreground">
-                      {row.name}
+                      {formatProductName(row.name)}
                     </p>
                   </td>
                   <td className="px-5 py-3 text-right tabular-nums text-muted-foreground">

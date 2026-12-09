@@ -18,6 +18,7 @@ import {
   formatCurrency,
   formatDate,
   formatPercent,
+  formatProductName,
   getMarginPercent,
   getProfit,
   parseCurrency,
@@ -71,7 +72,7 @@ export function ProductDetailsDialog({
             {/* Identity */}
             <div>
               <h3 className="text-xl font-semibold tracking-tight">
-                {product.name}
+                {formatProductName(product.name)}
               </h3>
               <div className="mt-1.5 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
                 <span className="tabular-nums">

@@ -61,8 +61,12 @@ import {
   normalizeOrderNote,
   resolveLedgerOrderReference,
 } from "@/lib/order-identifier";
-import { formatCurrency, formatDate } from "@/lib/utils";
+import { formatCurrency, formatDate, formatLocation } from "@/lib/utils";
 import { cn } from "@/lib/utils";
+import {
+  StatusBadge,
+  resolveStatusBadgeVariant,
+} from "@/components/common/status-badge";
 import { resolveAdminTableState } from "@/lib/table-utils";
 
 import { RecordsToolbar } from "./records-toolbar";
@@ -79,22 +83,6 @@ const SOURCE_ICONS: Record<string, React.ComponentType<{ className?: string }>> 
   payment: IconCash,
   adjustment: IconScale,
   refund: IconReceipt,
-};
-
-const BALANCE_TONE: Record<string, { dot: string; pill: string }> = {
-  settled: {
-    dot: "bg-gray-400",
-    pill: "bg-gray-100 text-gray-700 dark:bg-gray-900/40 dark:text-gray-300",
-  },
-  we_owe_customer: {
-    dot: "bg-emerald-500",
-    pill:
-      "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300",
-  },
-  customer_owes: {
-    dot: "bg-red-500",
-    pill: "bg-red-100 text-red-700 dark:bg-red-950/40 dark:text-red-300",
-  },
 };
 
 const BALANCE_LABEL: Record<string, string> = {
@@ -230,21 +218,14 @@ export function CustomerLedgerRecords({
         cell: ({ row }) => {
           const isDebit = row.original.entryType === "debit";
           return (
-            <span
-              className={cn(
-                "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium",
-                isDebit
-                  ? "bg-red-100 text-red-700 dark:bg-red-950/40 dark:text-red-300"
-                  : "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300",
-              )}
-            >
+            <StatusBadge variant={isDebit ? "danger" : "success"}>
               {isDebit ? (
                 <IconArrowUpRight className="h-3 w-3" />
               ) : (
                 <IconArrowDownRight className="h-3 w-3" />
               )}
               {isDebit ? "Debit" : "Credit"}
-            </span>
+            </StatusBadge>
           );
         },
       },
@@ -288,9 +269,11 @@ export function CustomerLedgerRecords({
     ? `${customer.firstName} ${customer.lastName ?? ""}`.trim()
     : "";
   const address = customer
-    ? [customer.streetAddress, customer.city, customer.state]
-        .filter(Boolean)
-        .join(", ")
+    ? formatLocation({
+        streetAddress: customer.streetAddress,
+        city: customer.city,
+        state: customer.state,
+      })
     : "";
 
   const handleRecordPayment = (formData: PaymentFormOutput) => {
@@ -588,7 +571,6 @@ interface BalanceHeroProps {
 }
 
 function BalanceHero({ amount, direction }: BalanceHeroProps) {
-  const tone = BALANCE_TONE[direction] ?? BALANCE_TONE.settled;
   const label = BALANCE_LABEL[direction] ?? "Settled";
   const isOwed = direction === "customer_owes";
 
@@ -598,15 +580,13 @@ function BalanceHero({ amount, direction }: BalanceHeroProps) {
         <p className="text-sm font-medium text-muted-foreground">
           Current balance
         </p>
-        <span
-          className={cn(
-            "inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[10px] font-medium",
-            tone.pill,
-          )}
+        <StatusBadge
+          variant={resolveStatusBadgeVariant(direction)}
+          size="sm"
+          dot
         >
-          <span className={cn("h-1.5 w-1.5 rounded-full", tone.dot)} />
           {label}
-        </span>
+        </StatusBadge>
       </div>
       <p
         className={cn(

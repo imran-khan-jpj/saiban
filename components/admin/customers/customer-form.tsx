@@ -18,7 +18,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { cn } from "@/lib/utils";
+import { cn, CURRENCY_PREFIX } from "@/lib/utils";
 import { mapCustomerToBusinessFields } from "@/lib/customer-utils";
 import type { Customer } from "@/app/api/customers/use-get-all";
 
@@ -396,7 +396,7 @@ export function CustomerForm({
               >
                 <div className="relative">
                   <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-medium text-muted-foreground">
-                    PKR
+                    {CURRENCY_PREFIX}
                   </span>
                   <Input
                     id="balanceAmount"

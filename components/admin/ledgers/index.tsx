@@ -63,6 +63,7 @@ import {
 } from "@/lib/order-identifier";
 import { formatCurrency, formatDate, parseCurrency } from "@/lib/utils";
 import { cn } from "@/lib/utils";
+import { StatusBadge } from "@/components/common/status-badge";
 import {
   matchesLedgerTransactionType,
   parseTimestamp,
@@ -411,21 +412,14 @@ export function Ledgers() {
         cell: ({ row }) => {
           const isDebit = row.original.entryType === "debit";
           return (
-            <span
-              className={cn(
-                "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium",
-                isDebit
-                  ? "bg-red-100 text-red-700 dark:bg-red-950/40 dark:text-red-300"
-                  : "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300",
-              )}
-            >
+            <StatusBadge variant={isDebit ? "danger" : "success"}>
               {isDebit ? (
                 <IconArrowUpRight className="h-3 w-3" />
               ) : (
                 <IconArrowDownRight className="h-3 w-3" />
               )}
               {isDebit ? "Debit" : "Credit"}
-            </span>
+            </StatusBadge>
           );
         },
       },

@@ -19,6 +19,8 @@ import {
 import { MonthYearPicker } from "@/components/ui/month-year-picker";
 import {
   cn,
+  CURRENCY_PREFIX,
+  formatCurrency,
   formatPercent,
   getMarginPercent,
   roundCurrency,
@@ -400,7 +402,7 @@ export function ProductForm({
           >
             <div className="relative">
               <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-medium text-muted-foreground">
-                PKR
+                {CURRENCY_PREFIX}
               </span>
               <Input
                 id="purchasePrice"
@@ -428,7 +430,7 @@ export function ProductForm({
           >
             <div className="relative">
               <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-medium text-muted-foreground">
-                PKR
+                {CURRENCY_PREFIX}
               </span>
               <Input
                 id="unitPrice"
@@ -468,7 +470,7 @@ export function ProductForm({
                   : "text-emerald-600 dark:text-emerald-500",
               )}
             >
-              PKR {roundCurrency(sale - cost).toLocaleString("en-US")} ·{" "}
+              {formatCurrency(sale - cost)} ·{" "}
               {formatPercent(marginPercent)} margin
               {costExceedsSale && " — selling below cost"}
             </span>
