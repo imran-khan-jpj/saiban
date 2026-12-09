@@ -228,17 +228,28 @@ export function Products() {
         header: "Product",
         size: 220,
         enableSorting: false,
-        cell: ({ row }) => (
-          <div className="min-w-0">
-            <p className="truncate text-sm font-semibold text-foreground">
-              {formatProductName(row.original.name)}
-            </p>
-            <p className="mt-0.5 truncate text-xs text-muted-foreground tabular-nums">
-              {row.original.size} {row.original.packType}
-              {row.original.batchNo ? ` · Batch ${row.original.batchNo}` : ""}
-            </p>
-          </div>
-        ),
+        cell: ({ row }) => {
+          const productName = formatProductName(row.original.name);
+          const subtitle = `${row.original.size} ${row.original.packType}${
+            row.original.batchNo ? ` · Batch ${row.original.batchNo}` : ""
+          }`;
+          return (
+            <div className="min-w-0">
+              <p
+                className="truncate text-sm font-semibold text-foreground"
+                title={productName}
+              >
+                {productName}
+              </p>
+              <p
+                className="mt-0.5 truncate text-xs text-muted-foreground tabular-nums"
+                title={subtitle}
+              >
+                {subtitle}
+              </p>
+            </div>
+          );
+        },
       },
       {
         accessorKey: "formulation",

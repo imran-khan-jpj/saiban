@@ -42,7 +42,10 @@ export function RecentOrdersCard() {
           </p>
         ) : (
           <ul className="divide-y">
-            {orders.map((order) => (
+            {orders.map((order) => {
+              const customerName =
+                `${order.customerId.firstName} ${order.customerId.lastName ?? ""}`.trim();
+              return (
               <li key={order._id} className="py-3">
                 <Link
                   href={buildOrderDetailHref(order._id, { from: "dashboard" })}
@@ -50,8 +53,11 @@ export function RecentOrdersCard() {
                 >
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2 min-w-0">
-                      <p className="truncate text-sm font-semibold text-foreground group-hover:underline">
-                        {order.customerId.firstName} {order.customerId.lastName}
+                      <p
+                        className="truncate text-sm font-semibold text-foreground group-hover:underline"
+                        title={customerName}
+                      >
+                        {customerName}
                       </p>
                       <span className="shrink-0 font-mono text-xs text-muted-foreground">
                         {formatOrderIdentifier(order)}
@@ -70,7 +76,8 @@ export function RecentOrdersCard() {
                   </div>
                 </Link>
               </li>
-            ))}
+              );
+            })}
           </ul>
         )}
       </div>

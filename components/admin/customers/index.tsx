@@ -268,6 +268,7 @@ export function Customers() {
                     <TooltipTrigger asChild>
                       <button
                         onClick={() => handleView(c._id)}
+                        title={displayName}
                         className="block w-full text-left truncate text-sm font-semibold text-foreground hover:underline underline-offset-4"
                       >
                         {displayName}
@@ -279,7 +280,10 @@ export function Customers() {
                   </Tooltip>
                 </TooltipProvider>
                 {subtitle && (
-                  <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                  <p
+                    className="mt-0.5 truncate text-xs text-muted-foreground"
+                    title={subtitle}
+                  >
                     {subtitle}
                   </p>
                 )}
@@ -332,7 +336,10 @@ export function Customers() {
                 <TooltipTrigger asChild>
                   <div className="flex items-center gap-1.5 min-w-0">
                     <IconMapPin className="h-3 w-3 shrink-0 text-muted-foreground" />
-                    <span className="truncate text-sm text-muted-foreground">
+                    <span
+                      className="truncate text-sm text-muted-foreground"
+                      title={address}
+                    >
                       {address}
                     </span>
                   </div>

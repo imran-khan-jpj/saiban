@@ -140,7 +140,7 @@ export function CustomerTransactionsCard({
                         </p>
                         {note.length > 0 && (
                           <p
-                            className="mt-1 truncate text-xs text-muted-foreground/90"
+                            className="mt-1 truncate text-xs text-muted-foreground"
                             title={note}
                           >
                             {note}

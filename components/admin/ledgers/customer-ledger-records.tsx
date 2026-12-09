@@ -390,7 +390,7 @@ export function CustomerLedgerRecords({
                 Customer ledger
               </p>
               <h1
-                className="mt-1 text-2xl font-semibold tracking-tight text-foreground truncate"
+                className="mt-1 text-2xl font-semibold leading-tight tracking-tight text-foreground break-words"
                 title={fullName}
               >
                 {fullName}

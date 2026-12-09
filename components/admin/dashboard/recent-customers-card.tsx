@@ -40,7 +40,10 @@ export function RecentCustomersCard() {
           </p>
         ) : (
           <ul className="divide-y">
-            {customers.map((customer) => (
+            {customers.map((customer) => {
+              const customerName =
+                `${customer.firstName} ${customer.lastName ?? ""}`.trim();
+              return (
               <li key={customer._id} className="py-3">
                 <Link
                   href={buildCustomerDetailHref(customer._id, {
@@ -49,11 +52,17 @@ export function RecentCustomersCard() {
                   className="flex items-center justify-between gap-3 group"
                 >
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold text-foreground group-hover:underline">
-                      {customer.firstName} {customer.lastName}
+                    <p
+                      className="truncate text-sm font-semibold text-foreground group-hover:underline"
+                      title={customerName}
+                    >
+                      {customerName}
                     </p>
                     {customer.email && (
-                      <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                      <p
+                        className="mt-0.5 truncate text-xs text-muted-foreground"
+                        title={customer.email}
+                      >
                         {customer.email}
                       </p>
                     )}
@@ -63,7 +72,8 @@ export function RecentCustomersCard() {
                   </span>
                 </Link>
               </li>
-            ))}
+              );
+            })}
           </ul>
         )}
       </div>

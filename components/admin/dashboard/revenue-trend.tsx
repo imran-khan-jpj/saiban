@@ -78,6 +78,19 @@ function compactCurrency(value: number): string {
   return `${value}`;
 }
 
+/**
+ * Compute a fixed Recharts XAxis numeric `interval` so rendered date ticks
+ * are spaced at exact uniform gaps (e.g. every 1 day for 7d, every 2 days
+ * for 14d, every 5 days for 30d) instead of uneven auto-hidden gaps.
+ */
+export function getUniformXAxisInterval(
+  pointCount: number,
+  maxTicks = 7,
+): number {
+  if (pointCount <= maxTicks) return 0;
+  return Math.ceil(pointCount / maxTicks) - 1;
+}
+
 interface StatBlockProps {
   label: string;
   value: string;
@@ -353,8 +366,7 @@ export function RevenueTrend() {
                 tickLine={false}
                 axisLine={false}
                 tickMargin={8}
-                interval="preserveStartEnd"
-                minTickGap={24}
+                interval={getUniformXAxisInterval(series.length)}
               />
               <YAxis
                 width={44}

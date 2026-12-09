@@ -70,7 +70,7 @@ export function CustomerProfileHeader({
           />
           <div className="min-w-0">
             <h1
-              className="text-2xl font-semibold tracking-tight text-foreground truncate"
+              className="text-2xl font-semibold leading-tight tracking-tight text-foreground break-words"
               title={displayName}
             >
               {displayName}

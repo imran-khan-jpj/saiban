@@ -101,14 +101,17 @@ export function TopProducts() {
               {rows.map((row) => (
                 <tr key={row.productId} className="text-sm text-foreground">
                   <td className="px-5 py-3">
-                    <p className="truncate font-medium text-foreground">
+                    <p
+                      className="truncate font-medium text-foreground"
+                      title={formatProductName(row.name)}
+                    >
                       {formatProductName(row.name)}
                     </p>
                   </td>
-                  <td className="px-5 py-3 text-right tabular-nums text-muted-foreground">
-                    {row.unitsSold}
+                  <td className="px-5 py-3 text-right whitespace-nowrap tabular-nums text-muted-foreground">
+                    {row.unitsSold.toLocaleString()}
                   </td>
-                  <td className="px-5 py-3 text-right tabular-nums">
+                  <td className="px-5 py-3 text-right whitespace-nowrap tabular-nums">
                     {formatCurrency(row.revenue)}
                   </td>
                   {!isRevenueFallback && (
