@@ -352,6 +352,7 @@ export function buildLedgerPrintHtml(
     }
     .page-frame {
       width: 100%;
+      table-layout: fixed;
       border-collapse: collapse;
     }
     .page-frame > thead > tr > td,
@@ -367,8 +368,10 @@ export function buildLedgerPrintHtml(
     .page-margin-bottom {
       height: 12mm;
     }
-    .page-content {
+    .page-body {
+      width: 100%;
       padding: 0 14mm;
+      overflow-wrap: break-word;
     }
     .statement-header {
       border-bottom: 2.5px solid #0d9488;
@@ -514,6 +517,7 @@ export function buildLedgerPrintHtml(
     .transactions-table {
       width: 100%;
       border-collapse: collapse;
+      table-layout: fixed;
     }
     .transactions-table th,
     .transactions-table td {
@@ -522,6 +526,7 @@ export function buildLedgerPrintHtml(
       text-align: left;
       vertical-align: top;
       font-size: 15px;
+      overflow-wrap: break-word;
     }
     .transactions-table th {
       background: #f1f5f9;
@@ -536,6 +541,12 @@ export function buildLedgerPrintHtml(
     .transactions-table tbody tr:nth-child(even) {
       background: #f8fafc;
     }
+    .col-date { width: 19%; }
+    .col-customer { width: 20%; }
+    .col-source { width: 45%; }
+    .col-source-with-customer { width: 25%; }
+    .col-type { width: 13%; }
+    .col-amount { width: 23%; }
     .date-cell {
       color: #334155;
       font-variant-numeric: tabular-nums;
@@ -559,11 +570,15 @@ export function buildLedgerPrintHtml(
       background: #ecfdf5;
       color: #047857;
     }
-    .num {
+    .transactions-table th.num,
+    .transactions-table td.num {
       text-align: right;
       font-variant-numeric: tabular-nums;
       font-weight: 600;
       white-space: nowrap;
+    }
+    .transactions-table th.num {
+      font-weight: 700;
     }
     .nowrap { white-space: nowrap; }
     .debit { color: #b91c1c; }
@@ -596,7 +611,8 @@ export function buildLedgerPrintHtml(
     </thead>
     <tbody>
       <tr>
-        <td class="page-content">
+        <td>
+          <div class="page-body">
           <header class="statement-header">
             <div class="brand-eyebrow">Saiban Homoeopathic Pharma · Ledger Statement</div>
             <h1>${escapeHtml(title)}</h1>
@@ -622,11 +638,11 @@ export function buildLedgerPrintHtml(
           <table class="transactions-table">
             <thead>
               <tr>
-                <th>Date</th>
-                ${hideCustomerColumn ? "" : "<th>Customer</th>"}
-                <th>Source / Note</th>
-                <th>Type</th>
-                <th class="num">Amount</th>
+                <th class="col-date">Date</th>
+                ${hideCustomerColumn ? "" : '<th class="col-customer">Customer</th>'}
+                <th class="${hideCustomerColumn ? "col-source" : "col-source-with-customer"}">Source / Note</th>
+                <th class="col-type">Type</th>
+                <th class="col-amount num">Amount</th>
               </tr>
             </thead>
             <tbody>
@@ -638,6 +654,7 @@ export function buildLedgerPrintHtml(
             <span>Saiban Homoeopathic Pharma · Computer-generated ledger statement</span>
             <span>Phone: 0316 7072121</span>
           </footer>
+          </div>
         </td>
       </tr>
     </tbody>
