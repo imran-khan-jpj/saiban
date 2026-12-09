@@ -150,4 +150,39 @@ describe("buildLedgerPrintHtml", () => {
     expect(html).toContain("font-size: 15px;");
     expect(html).toContain("font-size: 26px;");
   });
+
+  it("renders the current customer balance card for pending payment, advance, and settled states", () => {
+    const owesHtml = buildLedgerPrintHtml(sampleEntries, {
+      title: "Ali Khan",
+      currentBalance: { direction: "customer_owes", absoluteAmount: 1499.5 },
+      hideCustomerColumn: true,
+    });
+    expect(owesHtml).toContain("Current Account Balance");
+    expect(owesHtml).toContain("Pending Payment");
+    expect(owesHtml).toContain("Amount payable by customer");
+    expect(owesHtml).toContain("Rs. 1,499.50");
+    expect(owesHtml).not.toContain("<th>Customer</th>");
+
+    const advanceHtml = buildLedgerPrintHtml(sampleEntries, {
+      title: "Ali Khan",
+      currentBalance: { direction: "we_owe_customer", absoluteAmount: 500 },
+    });
+    expect(advanceHtml).toContain("Advance");
+    expect(advanceHtml).toContain("Advance credit available on account");
+    expect(advanceHtml).toContain("Rs. 500.00");
+
+    const settledHtml = buildLedgerPrintHtml(sampleEntries, {
+      title: "Ali Khan",
+      currentBalance: { direction: "settled", absoluteAmount: 0 },
+    });
+    expect(settledHtml).toContain("Settled");
+    expect(settledHtml).toContain("Account is settled — no balance due");
+  });
+
+  it("suppresses browser default print headers/footers and prints only a single timestamp", () => {
+    const html = buildLedgerPrintHtml(sampleEntries, { title: "Ali Khan" });
+    expect(html).toMatch(/@page\s*\{[\s\S]*?margin:\s*0;/);
+    expect(html.match(/Printed /g)).toHaveLength(1);
+    expect(html).toContain("Computer-generated ledger statement");
+  });
 });
