@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ColumnDef } from "@tanstack/react-table";
+import { ColumnDef, type SortingState } from "@tanstack/react-table";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import {
@@ -23,7 +23,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { DataTable } from "@/components/data-table";
+import { DataTable, SortableHeader } from "@/components/data-table";
 import {
   useGetAllOrders,
   useGetAllOrdersForSearch,
@@ -38,11 +38,19 @@ import {
   type PaymentFormOutput,
 } from "@/components/admin/customers/payment-form";
 import { StatusBadge } from "@/components/common/status-badge";
-import { formatCurrency, formatDate } from "@/lib/utils";
+import { formatCurrency, formatDate, parseCurrency } from "@/lib/utils";
 import {
   formatOrderIdentifier,
   matchesOrderSearch,
 } from "@/lib/order-identifier";
+import {
+  isDateRangeActive,
+  matchesOrderDateRange,
+  parseTimestamp,
+  resolveOrderDateRange,
+  sortRows,
+  type OrderDatePreset,
+} from "@/lib/table-utils";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 
 import { OrdersStats } from "./orders-stats";
@@ -61,6 +69,12 @@ export function Orders() {
 
   const [searchInput, setSearchInput] = React.useState("");
   const [statusFilter, setStatusFilter] = React.useState("");
+  const [datePreset, setDatePreset] = React.useState<OrderDatePreset>("all");
+  const [customStartDate, setCustomStartDate] = React.useState<
+    Date | undefined
+  >();
+  const [customEndDate, setCustomEndDate] = React.useState<Date | undefined>();
+  const [sorting, setSorting] = React.useState<SortingState>([]);
   const [pagination, setPagination] = React.useState({
     pageIndex: 0,
     pageSize: 10,
@@ -70,7 +84,14 @@ export function Orders() {
 
   React.useEffect(() => {
     setPagination((prev) => ({ ...prev, pageIndex: 0 }));
-  }, [debouncedSearch, statusFilter]);
+  }, [
+    debouncedSearch,
+    statusFilter,
+    datePreset,
+    customStartDate,
+    customEndDate,
+    sorting,
+  ]);
 
   const [statusActionTarget, setStatusActionTarget] =
     React.useState<OrderStatusActionTarget | null>(null);
@@ -81,6 +102,13 @@ export function Orders() {
 
   const normalizedSearch = debouncedSearch.trim();
   const isClientSearchFiltered = normalizedSearch.length > 0;
+  const resolvedDateRange = React.useMemo(
+    () => resolveOrderDateRange(datePreset, customStartDate, customEndDate),
+    [datePreset, customStartDate, customEndDate],
+  );
+  const isDateFiltered = isDateRangeActive(resolvedDateRange);
+  const useClientCorpus =
+    isClientSearchFiltered || isDateFiltered || sorting.length > 0;
 
   const paginatedQuery = useGetAllOrders(
     pagination.pageIndex + 1,
@@ -88,26 +116,24 @@ export function Orders() {
     undefined,
     statusFilter || undefined,
     undefined,
-    { enabled: !isClientSearchFiltered },
+    { enabled: !useClientCorpus },
   );
 
   const searchQuery = useGetAllOrdersForSearch(
     statusFilter || undefined,
-    isClientSearchFiltered,
+    useClientCorpus,
   );
 
-  const data = isClientSearchFiltered
+  const data = useClientCorpus
     ? (searchQuery.data ?? paginatedQuery.data)
     : paginatedQuery.data;
-  const isFetching = isClientSearchFiltered
+  const isFetching = useClientCorpus
     ? searchQuery.isFetching
     : paginatedQuery.isFetching;
-  const isError = isClientSearchFiltered
+  const isError = useClientCorpus
     ? searchQuery.isError && !data
     : paginatedQuery.isError;
-  const error = isClientSearchFiltered
-    ? searchQuery.error
-    : paginatedQuery.error;
+  const error = useClientCorpus ? searchQuery.error : paginatedQuery.error;
 
   const confirmOrder = useConfirmOrder();
   const cancelOrder = useCancelOrder();
@@ -123,14 +149,43 @@ export function Orders() {
   );
 
   const filteredOrders = React.useMemo(() => {
-    if (!isClientSearchFiltered) return allMappedOrders;
-    return allMappedOrders.filter((order) =>
-      matchesOrderSearch(order, normalizedSearch),
-    );
-  }, [allMappedOrders, isClientSearchFiltered, normalizedSearch]);
+    let result = allMappedOrders;
+    if (isClientSearchFiltered) {
+      result = result.filter((order) =>
+        matchesOrderSearch(order, normalizedSearch),
+      );
+    }
+    if (isDateFiltered) {
+      result = result.filter((order) =>
+        matchesOrderDateRange(order.createdAt, resolvedDateRange),
+      );
+    }
+    if (sorting.length > 0) {
+      result = sortRows(result, sorting, (order, columnId) => {
+        switch (columnId) {
+          case "items":
+            return order.items.length;
+          case "grandTotal":
+            return parseCurrency(order.grandTotal);
+          case "createdAt":
+            return parseTimestamp(order.createdAt);
+          default:
+            return null;
+        }
+      });
+    }
+    return result;
+  }, [
+    allMappedOrders,
+    isClientSearchFiltered,
+    normalizedSearch,
+    isDateFiltered,
+    resolvedDateRange,
+    sorting,
+  ]);
 
   const effectivePageIndex = React.useMemo(() => {
-    if (!isClientSearchFiltered) return pagination.pageIndex;
+    if (!useClientCorpus) return pagination.pageIndex;
     const maxPageIndex = Math.max(
       0,
       Math.ceil(filteredOrders.length / pagination.pageSize) - 1,
@@ -138,23 +193,23 @@ export function Orders() {
     return Math.min(pagination.pageIndex, maxPageIndex);
   }, [
     filteredOrders.length,
-    isClientSearchFiltered,
+    useClientCorpus,
     pagination.pageIndex,
     pagination.pageSize,
   ]);
 
   const orders = React.useMemo(() => {
-    if (!isClientSearchFiltered) return filteredOrders;
+    if (!useClientCorpus) return filteredOrders;
     const start = effectivePageIndex * pagination.pageSize;
     return filteredOrders.slice(start, start + pagination.pageSize);
   }, [
     effectivePageIndex,
     filteredOrders,
-    isClientSearchFiltered,
+    useClientCorpus,
     pagination.pageSize,
   ]);
 
-  const isLoading = isClientSearchFiltered
+  const isLoading = useClientCorpus
     ? (searchQuery.isLoading || searchQuery.isFetching) &&
       filteredOrders.length === 0
     : paginatedQuery.isLoading;
@@ -208,6 +263,7 @@ export function Orders() {
         accessorKey: "invoiceNumber",
         header: "Invoice #",
         size: 155,
+        enableSorting: false,
         cell: ({ row }) => {
           const invoiceLabel = formatOrderIdentifier(row.original);
           return (
@@ -225,6 +281,7 @@ export function Orders() {
         accessorKey: "customerId",
         header: "Customer",
         size: 240,
+        enableSorting: false,
         cell: ({ row }) => {
           const c = row.original.customerId;
           const fullName = `${c.firstName} ${c.lastName ?? ""}`.trim();
@@ -264,8 +321,10 @@ export function Orders() {
       },
       {
         accessorKey: "items",
-        header: () => <div className="text-center">Items</div>,
-        size: 64,
+        header: ({ column }) => (
+          <SortableHeader column={column} label="Items" align="center" />
+        ),
+        size: 76,
         cell: ({ row }) => (
           <div className="text-center text-sm tabular-nums text-muted-foreground">
             {row.original.items.length}
@@ -274,7 +333,14 @@ export function Orders() {
       },
       {
         accessorKey: "grandTotal",
-        header: () => <div className="text-right pr-3">Total</div>,
+        header: ({ column }) => (
+          <SortableHeader
+            column={column}
+            label="Total"
+            align="right"
+            className="pr-3"
+          />
+        ),
         size: 130,
         cell: ({ row }) => (
           <div className="text-right pr-3 text-sm font-semibold tabular-nums tracking-tight">
@@ -286,6 +352,7 @@ export function Orders() {
         accessorKey: "status",
         header: "Status",
         size: 210,
+        enableSorting: false,
         cell: ({ row }) => {
           const isPending = row.original.status === "pending";
           return (
@@ -302,8 +369,8 @@ export function Orders() {
       },
       {
         accessorKey: "createdAt",
-        header: "Date",
-        size: 105,
+        header: ({ column }) => <SortableHeader column={column} label="Date" />,
+        size: 110,
         cell: ({ row }) => (
           <div className="text-xs text-muted-foreground tabular-nums">
             {formatDate(row.original.createdAt)}
@@ -314,6 +381,7 @@ export function Orders() {
         id: "actions",
         header: () => <div className="text-right">Actions</div>,
         size: 72,
+        enableSorting: false,
         cell: ({ row }) => (
           <div className="flex justify-end">
             <OrderRowActions
@@ -386,10 +454,10 @@ export function Orders() {
     );
   };
 
-  const totalCount = isClientSearchFiltered
+  const totalCount = useClientCorpus
     ? filteredOrders.length
     : (data?.pagination.total ?? 0);
-  const pageCount = isClientSearchFiltered
+  const pageCount = useClientCorpus
     ? Math.max(1, Math.ceil(filteredOrders.length / pagination.pageSize))
     : data?.pagination.pages;
   const showingFrom =
@@ -425,6 +493,12 @@ export function Orders() {
         onSearchChange={setSearchInput}
         statusFilter={statusFilter}
         onStatusFilterChange={setStatusFilter}
+        datePreset={datePreset}
+        onDatePresetChange={setDatePreset}
+        customStartDate={customStartDate}
+        customEndDate={customEndDate}
+        onCustomStartDateChange={setCustomStartDate}
+        onCustomEndDateChange={setCustomEndDate}
       />
 
       {/* Table card */}
@@ -466,6 +540,9 @@ export function Orders() {
               pageCount={pageCount}
               pagination={pagination}
               onPaginationChange={setPagination}
+              sorting={sorting}
+              onSortingChange={setSorting}
+              manualSorting={true}
               isFetching={isFetching}
               onRowClick={(order) => handleView(order._id)}
             />

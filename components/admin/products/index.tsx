@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { ColumnDef } from "@tanstack/react-table";
+import { ColumnDef, type SortingState } from "@tanstack/react-table";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Spinner } from "@/components/ui/spinner";
@@ -27,7 +27,7 @@ import {
 import { IconPlus } from "@tabler/icons-react";
 import { toast } from "sonner";
 
-import { DataTable } from "@/components/data-table";
+import { DataTable, SortableHeader } from "@/components/data-table";
 import {
   useGetAllProducts,
   useGetAllProductsCorpus,
@@ -47,8 +47,10 @@ import {
 import {
   matchesExpiryFilter,
   normalizeExpiryFilter,
+  parseExpiryDate,
   type ExpiryFilter,
 } from "@/lib/expiry";
+import { parseTimestamp, sortRows } from "@/lib/table-utils";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 
 import { ProductStats } from "./product-stats";
@@ -69,6 +71,7 @@ export function Products() {
   const [stockStatus, setStockStatus] = React.useState("");
   const [expiryFilter, setExpiryFilter] =
     React.useState<ExpiryFilter>(urlExpiryFilter);
+  const [sorting, setSorting] = React.useState<SortingState>([]);
   const [pagination, setPagination] = React.useState({
     pageIndex: 0,
     pageSize: 10,
@@ -99,7 +102,7 @@ export function Products() {
 
   React.useEffect(() => {
     setPagination((prev) => ({ ...prev, pageIndex: 0 }));
-  }, [debouncedSearch, stockStatus, expiryFilter]);
+  }, [debouncedSearch, stockStatus, expiryFilter, sorting]);
 
   const [isFormDialogOpen, setIsFormDialogOpen] = React.useState(false);
   const [editingProduct, setEditingProduct] = React.useState<Product | null>(
@@ -113,32 +116,31 @@ export function Products() {
   >(null);
 
   const isClientExpiryFiltered = expiryFilter !== "all";
+  const useClientCorpus = isClientExpiryFiltered || sorting.length > 0;
   const paginatedQuery = useGetAllProducts(
     pagination.pageIndex + 1,
     pagination.pageSize,
     debouncedSearch || undefined,
     stockStatus || undefined,
-    { enabled: !isClientExpiryFiltered },
+    { enabled: !useClientCorpus },
   );
   const corpusQuery = useGetAllProductsCorpus(
     debouncedSearch || undefined,
     stockStatus || undefined,
-    isClientExpiryFiltered,
+    useClientCorpus,
   );
 
-  const data = isClientExpiryFiltered
+  const data = useClientCorpus
     ? (corpusQuery.data ?? paginatedQuery.data)
     : paginatedQuery.data;
-  const isFetching = isClientExpiryFiltered
+  const isFetching = useClientCorpus
     ? corpusQuery.isFetching
     : paginatedQuery.isFetching;
-  const isError = isClientExpiryFiltered
+  const isError = useClientCorpus
     ? corpusQuery.isError && !data
     : paginatedQuery.isError;
-  const error = isClientExpiryFiltered
-    ? corpusQuery.error
-    : paginatedQuery.error;
-  const isLoading = isClientExpiryFiltered
+  const error = useClientCorpus ? corpusQuery.error : paginatedQuery.error;
+  const isLoading = useClientCorpus
     ? corpusQuery.isLoading && !data
     : paginatedQuery.isLoading;
 
@@ -162,19 +164,41 @@ export function Products() {
   );
 
   const filteredProducts = React.useMemo(() => {
-    if (!isClientExpiryFiltered) return allMappedProducts;
-    return allMappedProducts.filter((product) =>
-      matchesExpiryFilter(product.expiry, expiryFilter),
-    );
-  }, [allMappedProducts, expiryFilter, isClientExpiryFiltered]);
+    const base = isClientExpiryFiltered
+      ? allMappedProducts.filter((product) =>
+          matchesExpiryFilter(product.expiry, expiryFilter),
+        )
+      : allMappedProducts;
+
+    if (sorting.length === 0) return base;
+
+    return sortRows(base, sorting, (product, columnId) => {
+      switch (columnId) {
+        case "quantityInStock":
+          return product.quantityInStock;
+        case "purchasePrice": {
+          const cost = parseCurrency(product.purchasePrice);
+          return cost > 0 ? cost : null;
+        }
+        case "unitPrice":
+          return parseCurrency(product.unitPrice);
+        case "expiry":
+          return parseExpiryDate(product.expiry)?.getTime() ?? null;
+        case "createdAt":
+          return parseTimestamp(product.createdAt);
+        default:
+          return null;
+      }
+    });
+  }, [allMappedProducts, expiryFilter, isClientExpiryFiltered, sorting]);
 
   const products = React.useMemo(() => {
-    if (!isClientExpiryFiltered) return filteredProducts;
+    if (!useClientCorpus) return filteredProducts;
     const start = pagination.pageIndex * pagination.pageSize;
     return filteredProducts.slice(start, start + pagination.pageSize);
   }, [
     filteredProducts,
-    isClientExpiryFiltered,
+    useClientCorpus,
     pagination.pageIndex,
     pagination.pageSize,
   ]);
@@ -198,6 +222,7 @@ export function Products() {
         accessorKey: "name",
         header: "Product",
         size: 220,
+        enableSorting: false,
         cell: ({ row }) => (
           <div className="min-w-0">
             <p className="truncate text-sm font-semibold text-foreground">
@@ -214,6 +239,7 @@ export function Products() {
         accessorKey: "formulation",
         header: "Formulation",
         size: 105,
+        enableSorting: false,
         cell: ({ row }) => (
           <Badge
             variant="outline"
@@ -225,7 +251,9 @@ export function Products() {
       },
       {
         accessorKey: "quantityInStock",
-        header: "Stock",
+        header: ({ column }) => (
+          <SortableHeader column={column} label="Stock" />
+        ),
         size: 140,
         cell: ({ row }) => (
           <StockIndicator
@@ -236,7 +264,9 @@ export function Products() {
       },
       {
         accessorKey: "purchasePrice",
-        header: () => <div className="text-right">Cost</div>,
+        header: ({ column }) => (
+          <SortableHeader column={column} label="Cost" align="right" />
+        ),
         size: 95,
         cell: ({ row }) => {
           const cost = parseCurrency(row.original.purchasePrice);
@@ -249,8 +279,10 @@ export function Products() {
       },
       {
         accessorKey: "unitPrice",
-        header: () => <div className="text-right">Sale price</div>,
-        size: 115,
+        header: ({ column }) => (
+          <SortableHeader column={column} label="Sale price" align="right" />
+        ),
+        size: 120,
         cell: ({ row }) => {
           const cost = parseCurrency(row.original.purchasePrice);
           const margin =
@@ -279,14 +311,18 @@ export function Products() {
       },
       {
         accessorKey: "expiry",
-        header: "Expiry",
+        header: ({ column }) => (
+          <SortableHeader column={column} label="Expiry" />
+        ),
         size: 140,
         cell: ({ row }) => <ExpiryBadge expiry={row.original.expiry} />,
       },
       {
         accessorKey: "createdAt",
-        header: "Added",
-        size: 95,
+        header: ({ column }) => (
+          <SortableHeader column={column} label="Added" />
+        ),
+        size: 100,
         cell: ({ row }) => (
           <div className="text-xs text-muted-foreground tabular-nums">
             {formatDate(row.original.createdAt)}
@@ -297,6 +333,7 @@ export function Products() {
         id: "actions",
         header: () => <div className="text-right">Actions</div>,
         size: 72,
+        enableSorting: false,
         cell: ({ row }) => (
           <div className="flex justify-end">
             <ProductRowActions
@@ -354,10 +391,10 @@ export function Products() {
     });
   };
 
-  const totalCount = isClientExpiryFiltered
+  const totalCount = useClientCorpus
     ? filteredProducts.length
     : (data?.pagination.total ?? 0);
-  const pageCount = isClientExpiryFiltered
+  const pageCount = useClientCorpus
     ? Math.max(1, Math.ceil(filteredProducts.length / pagination.pageSize))
     : data?.pagination.pages;
   const showingFrom =
@@ -469,6 +506,9 @@ export function Products() {
               pageCount={pageCount}
               pagination={pagination}
               onPaginationChange={setPagination}
+              sorting={sorting}
+              onSortingChange={setSorting}
+              manualSorting={true}
               isFetching={isFetching}
             />
           )}
