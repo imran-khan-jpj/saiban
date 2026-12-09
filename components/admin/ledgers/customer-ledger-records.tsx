@@ -348,14 +348,21 @@ export function CustomerLedgerRecords({
         startDate,
         endDate,
       });
+      const subtitleParts = [
+        customer?.phoneNumber,
+        customer?.email,
+        address,
+      ].filter(Boolean);
       const html = buildLedgerPrintHtml(allEntries, {
-        title: fullName ? `${fullName} — Ledger Statement` : "Customer Ledger Statement",
+        title: fullName || "Customer Ledger Statement",
         documentTitle: printDocumentTitle,
-        subtitle: customer?.phoneNumber || customer?.email || undefined,
+        subtitle: subtitleParts.length > 0 ? subtitleParts.join(" · ") : undefined,
         fallbackCustomerName: fullName,
         startDate,
         endDate,
         invoiceByOrderId,
+        currentBalance: customer?.balance,
+        hideCustomerColumn: true,
       });
       printHtmlDocument(html, printDocumentTitle);
     } catch (err) {

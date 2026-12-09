@@ -1,9 +1,19 @@
 import dayjs from "dayjs";
-import { formatCurrency, formatDate, parseCurrency, roundCurrency } from "@/lib/utils";
+import {
+  formatCurrency,
+  formatDate,
+  parseCurrency,
+  roundCurrency,
+  type CurrencyAmount,
+} from "@/lib/utils";
 import {
   normalizeOrderNote,
   resolveLedgerOrderReference,
 } from "@/lib/order-identifier";
+import {
+  normalizeCustomerBalance,
+  type BalanceDirection,
+} from "@/lib/payment-balance";
 
 export interface ExportableLedgerEntry {
   _id: string;
@@ -191,13 +201,42 @@ function escapeHtml(value: string): string {
     .replace(/'/g, "&#39;");
 }
 
+export interface PrintLedgerBalance {
+  netBalance?: CurrencyAmount;
+  direction?: string;
+  absoluteAmount?: CurrencyAmount;
+}
+
 export interface PrintLedgerOptions extends BuildLedgerExportOptions {
   title?: string;
   documentTitle?: string;
   subtitle?: string;
   startDate?: Date;
   endDate?: Date;
+  currentBalance?: PrintLedgerBalance | null;
+  hideCustomerColumn?: boolean;
 }
+
+const BALANCE_PRINT_META: Record<
+  BalanceDirection,
+  { label: string; description: string; toneClass: string }
+> = {
+  customer_owes: {
+    label: "Pending Payment",
+    description: "Amount payable by customer",
+    toneClass: "balance-owes",
+  },
+  we_owe_customer: {
+    label: "Advance",
+    description: "Advance credit available on account",
+    toneClass: "balance-advance",
+  },
+  settled: {
+    label: "Settled",
+    description: "Account is settled — no balance due",
+    toneClass: "balance-settled",
+  },
+};
 
 /**
  * Build a standalone printable HTML document for ledger entries.
@@ -209,6 +248,7 @@ export function buildLedgerPrintHtml(
   const title = options.title ?? "Ledger Statement";
   const documentTitle = options.documentTitle ?? title;
   const generatedAt = dayjs().format("DD-MMM-YYYY, h:mm A");
+  const hideCustomerColumn = Boolean(options.hideCustomerColumn);
 
   const filterParts: string[] = [];
   if (options.subtitle) filterParts.push(options.subtitle);
@@ -217,7 +257,9 @@ export function buildLedgerPrintHtml(
     const to = options.endDate ? formatDate(options.endDate) : "Present";
     filterParts.push(`Period: ${from} – ${to}`);
   }
-  filterParts.push(`Entries: ${entries.length}`);
+  filterParts.push(
+    `${entries.length} ${entries.length === 1 ? "entry" : "entries"}`,
+  );
 
   let totalDebits = 0;
   let totalCredits = 0;
@@ -244,20 +286,47 @@ export function buildLedgerPrintHtml(
         ? `${sourceLabel} (${invoiceNumber})`
         : sourceLabel;
 
+      const customerCell = hideCustomerColumn
+        ? ""
+        : `<td>${escapeHtml(name)}</td>`;
+
       return `<tr>
-        <td class="nowrap">${escapeHtml(formatDate(entry.createdAt))}</td>
-        <td>${escapeHtml(name)}</td>
+        <td class="nowrap date-cell">${escapeHtml(formatDate(entry.createdAt))}</td>
+        ${customerCell}
         <td>
-          <div>${escapeHtml(sourceText)}</div>
+          <div class="source-title">${escapeHtml(sourceText)}</div>
           ${note ? `<div class="note">${escapeHtml(note)}</div>` : ""}
         </td>
-        <td class="nowrap">${isDebit ? "Debit" : "Credit"}</td>
+        <td class="nowrap">
+          <span class="type-badge ${isDebit ? "type-debit" : "type-credit"}">${isDebit ? "Debit" : "Credit"}</span>
+        </td>
         <td class="num ${isDebit ? "debit" : "credit"}">${isDebit ? "−" : "+"}${escapeHtml(formatCurrency(amount))}</td>
       </tr>`;
     })
     .join("");
 
   const net = roundCurrency(totalCredits - totalDebits);
+  const colSpan = hideCustomerColumn ? 4 : 5;
+
+  let balanceHeroHtml = "";
+  if (options.currentBalance) {
+    const snapshot = normalizeCustomerBalance(options.currentBalance);
+    const meta = BALANCE_PRINT_META[snapshot.direction];
+    balanceHeroHtml = `
+  <section class="balance-card ${meta.toneClass}">
+    <div class="balance-left">
+      <div class="balance-eyebrow">Current Account Balance</div>
+      <div class="balance-amount">${escapeHtml(formatCurrency(snapshot.absoluteAmount))}</div>
+      <div class="balance-desc">${escapeHtml(meta.description)}</div>
+    </div>
+    <div class="balance-right">
+      <span class="balance-badge">
+        <span class="balance-dot"></span>
+        ${escapeHtml(meta.label)}
+      </span>
+    </div>
+  </section>`;
+  }
 
   return `<!doctype html>
 <html lang="en">
@@ -266,118 +335,315 @@ export function buildLedgerPrintHtml(
   <title>${escapeHtml(documentTitle)}</title>
   <style>
     * { box-sizing: border-box; }
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      color: #111827;
+    @page {
+      size: A4 portrait;
       margin: 0;
-      padding: 24px;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: #ffffff;
+      color: #0f172a;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       font-size: 15px;
       line-height: 1.5;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
     }
-    header {
+    .page-frame {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    .page-frame > thead > tr > td,
+    .page-frame > tbody > tr > td,
+    .page-frame > tfoot > tr > td {
+      padding: 0;
+      border: 0;
+      background: transparent;
+    }
+    .page-margin-top {
+      height: 12mm;
+    }
+    .page-margin-bottom {
+      height: 12mm;
+    }
+    .page-content {
+      padding: 0 14mm;
+    }
+    .statement-header {
+      border-bottom: 2.5px solid #0d9488;
+      padding-bottom: 14px;
+      margin-bottom: 18px;
+    }
+    .brand-eyebrow {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #0d9488;
+      margin-bottom: 4px;
+    }
+    h1 {
+      margin: 0 0 6px 0;
+      font-size: 26px;
+      font-weight: 700;
+      line-height: 1.2;
+      color: #0f172a;
+    }
+    .meta {
+      color: #475569;
+      font-size: 13.5px;
+    }
+    .printed-at {
+      margin-top: 4px;
+      color: #64748b;
+      font-size: 13px;
+    }
+    .balance-card {
       display: flex;
       justify-content: space-between;
-      align-items: flex-start;
+      align-items: center;
       gap: 16px;
-      border-bottom: 2px solid #111827;
-      padding-bottom: 14px;
-      margin-bottom: 20px;
+      margin-bottom: 16px;
+      padding: 16px 20px;
+      border-radius: 8px;
+      border: 1px solid #cbd5e1;
+      border-left-width: 5px;
+      break-inside: avoid;
+      page-break-inside: avoid;
     }
-    h1 { margin: 0 0 6px 0; font-size: 26px; line-height: 1.2; }
-    .meta { color: #4b5563; font-size: 13.5px; }
+    .balance-owes {
+      background: #fef2f2;
+      border-color: #fecaca;
+      border-left-color: #dc2626;
+    }
+    .balance-advance {
+      background: #ecfdf5;
+      border-color: #a7f3d0;
+      border-left-color: #059669;
+    }
+    .balance-settled {
+      background: #f8fafc;
+      border-color: #cbd5e1;
+      border-left-color: #0d9488;
+    }
+    .balance-eyebrow {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #475569;
+      margin-bottom: 2px;
+    }
+    .balance-amount {
+      font-size: 26px;
+      font-weight: 700;
+      line-height: 1.2;
+      font-variant-numeric: tabular-nums;
+      color: #0f172a;
+    }
+    .balance-owes .balance-amount { color: #b91c1c; }
+    .balance-advance .balance-amount { color: #047857; }
+    .balance-desc {
+      margin-top: 3px;
+      font-size: 13.5px;
+      color: #475569;
+    }
+    .balance-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 14px;
+      border-radius: 9999px;
+      font-size: 13px;
+      font-weight: 700;
+      white-space: nowrap;
+      border: 1px solid transparent;
+    }
+    .balance-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 9999px;
+      display: inline-block;
+    }
+    .balance-owes .balance-badge {
+      background: #ffffff;
+      color: #b91c1c;
+      border-color: #fca5a5;
+    }
+    .balance-owes .balance-dot { background: #dc2626; }
+    .balance-advance .balance-badge {
+      background: #ffffff;
+      color: #047857;
+      border-color: #6ee7b7;
+    }
+    .balance-advance .balance-dot { background: #059669; }
+    .balance-settled .balance-badge {
+      background: #ffffff;
+      color: #0f766e;
+      border-color: #99f6e4;
+    }
+    .balance-settled .balance-dot { background: #0d9488; }
     .summary {
-      display: flex;
-      gap: 32px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
       margin-bottom: 20px;
       padding: 14px 18px;
-      background: #f9fafb;
-      border: 1px solid #e5e7eb;
-      border-radius: 6px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      break-inside: avoid;
+      page-break-inside: avoid;
     }
     .summary-item label {
       display: block;
       font-size: 12px;
-      margin-bottom: 2px;
+      font-weight: 600;
+      margin-bottom: 3px;
       text-transform: uppercase;
       letter-spacing: 0.04em;
-      color: #6b7280;
+      color: #64748b;
     }
     .summary-item strong {
       font-size: 19px;
+      font-weight: 700;
       font-variant-numeric: tabular-nums;
+      color: #0f172a;
     }
-    table {
+    .transactions-table {
       width: 100%;
       border-collapse: collapse;
     }
-    th, td {
+    .transactions-table th,
+    .transactions-table td {
       padding: 10px 12px;
-      border-bottom: 1px solid #e5e7eb;
+      border-bottom: 1px solid #e2e8f0;
       text-align: left;
       vertical-align: top;
       font-size: 15px;
     }
-    th {
-      background: #f3f4f6;
+    .transactions-table th {
+      background: #f1f5f9;
+      border-top: 1px solid #cbd5e1;
+      border-bottom: 1.5px solid #cbd5e1;
       font-size: 13px;
+      font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.03em;
-      color: #374151;
+      color: #334155;
     }
-    .num { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+    .transactions-table tbody tr:nth-child(even) {
+      background: #f8fafc;
+    }
+    .date-cell {
+      color: #334155;
+      font-variant-numeric: tabular-nums;
+    }
+    .source-title {
+      font-weight: 500;
+      color: #0f172a;
+    }
+    .type-badge {
+      display: inline-block;
+      padding: 2px 10px;
+      border-radius: 9999px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .type-debit {
+      background: #fef2f2;
+      color: #b91c1c;
+    }
+    .type-credit {
+      background: #ecfdf5;
+      color: #047857;
+    }
+    .num {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      font-weight: 600;
+      white-space: nowrap;
+    }
     .nowrap { white-space: nowrap; }
     .debit { color: #b91c1c; }
     .credit { color: #047857; }
-    .note { color: #6b7280; font-size: 13px; margin-top: 3px; }
+    .note { color: #64748b; font-size: 13px; margin-top: 3px; }
+    .statement-footer {
+      margin-top: 22px;
+      padding-top: 10px;
+      border-top: 1px solid #e2e8f0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: #64748b;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
     @media print {
-      body {
-        padding: 0;
-        -webkit-print-color-adjust: exact;
-        print-color-adjust: exact;
-      }
-      @page { margin: 12mm; }
-      thead { display: table-header-group; }
-      tr { break-inside: avoid; page-break-inside: avoid; }
+      .page-frame > thead { display: table-header-group; }
+      .page-frame > tfoot { display: table-footer-group; }
+      .transactions-table thead { display: table-header-group; }
+      .transactions-table tr { break-inside: avoid; page-break-inside: avoid; }
     }
   </style>
 </head>
 <body>
-  <header>
-    <div>
-      <h1>${escapeHtml(title)}</h1>
-      <div class="meta">${escapeHtml(filterParts.join(" · "))}</div>
-    </div>
-    <div class="meta">Printed ${escapeHtml(generatedAt)}</div>
-  </header>
-
-  <section class="summary">
-    <div class="summary-item">
-      <label>Total Debits</label>
-      <strong class="debit">${escapeHtml(formatCurrency(totalDebits))}</strong>
-    </div>
-    <div class="summary-item">
-      <label>Total Credits</label>
-      <strong class="credit">${escapeHtml(formatCurrency(totalCredits))}</strong>
-    </div>
-    <div class="summary-item">
-      <label>Net Movement</label>
-      <strong>${net < 0 ? "−" : "+"}${escapeHtml(formatCurrency(Math.abs(net)))}</strong>
-    </div>
-  </section>
-
-  <table>
+  <table class="page-frame">
     <thead>
-      <tr>
-        <th>Date</th>
-        <th>Customer</th>
-        <th>Source / Note</th>
-        <th>Type</th>
-        <th class="num">Amount</th>
-      </tr>
+      <tr><td class="page-margin-top"></td></tr>
     </thead>
     <tbody>
-      ${rowsHtml || '<tr><td colspan="5" style="text-align:center;color:#6b7280;padding:24px;">No ledger entries</td></tr>'}
+      <tr>
+        <td class="page-content">
+          <header class="statement-header">
+            <div class="brand-eyebrow">Saiban Homoeopathic Pharma · Ledger Statement</div>
+            <h1>${escapeHtml(title)}</h1>
+            <div class="meta">${escapeHtml(filterParts.join(" · "))}</div>
+            <div class="printed-at">Printed ${escapeHtml(generatedAt)}</div>
+          </header>
+          ${balanceHeroHtml}
+          <section class="summary">
+            <div class="summary-item">
+              <label>Total Debits</label>
+              <strong class="debit">${escapeHtml(formatCurrency(totalDebits))}</strong>
+            </div>
+            <div class="summary-item">
+              <label>Total Credits</label>
+              <strong class="credit">${escapeHtml(formatCurrency(totalCredits))}</strong>
+            </div>
+            <div class="summary-item">
+              <label>Net Movement</label>
+              <strong>${net < 0 ? "−" : "+"}${escapeHtml(formatCurrency(Math.abs(net)))}</strong>
+            </div>
+          </section>
+
+          <table class="transactions-table">
+            <thead>
+              <tr>
+                <th>Date</th>
+                ${hideCustomerColumn ? "" : "<th>Customer</th>"}
+                <th>Source / Note</th>
+                <th>Type</th>
+                <th class="num">Amount</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rowsHtml || `<tr><td colspan="${colSpan}" style="text-align:center;color:#64748b;padding:24px;">No ledger entries</td></tr>`}
+            </tbody>
+          </table>
+
+          <footer class="statement-footer">
+            <span>Saiban Homoeopathic Pharma · Computer-generated ledger statement</span>
+            <span>Phone: 0316 7072121</span>
+          </footer>
+        </td>
+      </tr>
     </tbody>
+    <tfoot>
+      <tr><td class="page-margin-bottom"></td></tr>
+    </tfoot>
   </table>
 </body>
 </html>`;
