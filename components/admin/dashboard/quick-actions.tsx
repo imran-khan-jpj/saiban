@@ -7,25 +7,26 @@ import {
   IconPackage,
   IconChevronRight,
 } from "@tabler/icons-react";
+import { ADMIN_ROUTES } from "@/lib/admin-routes";
 import { cn } from "@/lib/utils";
 
 const ACTIONS = [
   {
     label: "Create order",
     description: "Bill a customer",
-    href: "/admin/orders/new",
+    href: `${ADMIN_ROUTES.orders}/new`,
     icon: IconShoppingCart,
   },
   {
     label: "Add customer",
     description: "Register a new account",
-    href: "/admin/customers",
+    href: ADMIN_ROUTES.customers,
     icon: IconUserPlus,
   },
   {
     label: "Add product",
     description: "Expand inventory",
-    href: "/admin/products",
+    href: ADMIN_ROUTES.inventory,
     icon: IconPackage,
   },
 ];

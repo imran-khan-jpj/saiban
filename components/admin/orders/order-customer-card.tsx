@@ -8,17 +8,28 @@ import {
   IconPhone,
 } from "@tabler/icons-react";
 import { CustomerAvatar } from "@/components/admin/customers/customer-avatar";
+import { buildCustomerDetailHref } from "@/lib/admin-navigation";
 import type { Order } from "@/app/api/orders/use-get-all";
 
 interface OrderCustomerCardProps {
   customer: Order["customerId"];
+  orderId?: string;
+  orderLabel?: string;
 }
 
-export function OrderCustomerCard({ customer }: OrderCustomerCardProps) {
+export function OrderCustomerCard({
+  customer,
+  orderId,
+  orderLabel,
+}: OrderCustomerCardProps) {
   const fullName = `${customer.firstName} ${customer.lastName ?? ""}`.trim();
   const address = [customer.streetAddress, customer.city, customer.state]
     .filter(Boolean)
     .join(", ");
+  const customerHref = buildCustomerDetailHref(
+    customer._id,
+    orderId ? { from: "order", orderId, orderLabel } : { from: "orders" },
+  );
 
   return (
     <section className="rounded-xl border bg-card">
@@ -27,7 +38,7 @@ export function OrderCustomerCard({ customer }: OrderCustomerCardProps) {
           Customer
         </h2>
         <Link
-          href={`/admin/customers/${customer._id}`}
+          href={customerHref}
           className="inline-flex items-center gap-1 text-xs font-medium text-foreground/70 hover:text-foreground"
         >
           View profile
@@ -43,7 +54,7 @@ export function OrderCustomerCard({ customer }: OrderCustomerCardProps) {
         />
         <div className="min-w-0 flex-1">
           <Link
-            href={`/admin/customers/${customer._id}`}
+            href={customerHref}
             className="text-sm font-medium text-foreground hover:underline underline-offset-4"
           >
             {fullName}

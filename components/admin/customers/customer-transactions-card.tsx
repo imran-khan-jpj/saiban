@@ -21,7 +21,11 @@ import type {
   GetCustomerTransactionsResponse,
 } from "@/app/api/customers/use-get-customer-transactions";
 
+import { buildOrderDetailHref } from "@/lib/admin-navigation";
+
 interface CustomerTransactionsCardProps {
+  customerId: string;
+  customerName?: string;
   transactions: CustomerTransaction[];
   transactionsData: GetCustomerTransactionsResponse | undefined;
   isLoading: boolean;
@@ -39,6 +43,8 @@ const SOURCE_LABELS: Record<string, string> = {
 };
 
 export function CustomerTransactionsCard({
+  customerId,
+  customerName,
   transactions,
   transactionsData,
   isLoading,
@@ -118,7 +124,11 @@ export function CustomerTransactionsCard({
                           </p>
                           {orderId && invoiceNumber && (
                             <Link
-                              href={`/admin/orders/${orderId}`}
+                              href={buildOrderDetailHref(orderId, {
+                                from: "customer",
+                                customerId,
+                                customerName,
+                              })}
                               className="truncate font-mono text-xs font-medium text-foreground/80 hover:text-foreground hover:underline underline-offset-4"
                             >
                               {invoiceNumber}

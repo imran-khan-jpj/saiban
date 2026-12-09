@@ -1,13 +1,20 @@
-import { Ledgers } from "@/components/admin/ledgers";
-import { SiteHeader } from "@/components/site-header";
+import { redirect } from "next/navigation";
+import { ADMIN_ROUTES } from "@/lib/admin-routes";
 
-export default function LedgersPage() {
-  return (
-    <div className="flex h-full flex-col overflow-hidden">
-      <SiteHeader title="Ledger" />
-      <div className="flex-1 overflow-auto">
-        <Ledgers />
-      </div>
-    </div>
-  );
+export default async function LegacyLedgersPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const params = await searchParams;
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (Array.isArray(value)) {
+      for (const v of value) query.append(key, v);
+    } else if (value !== undefined) {
+      query.set(key, value);
+    }
+  }
+  const qs = query.toString();
+  redirect(qs ? `${ADMIN_ROUTES.ledger}?${qs}` : ADMIN_ROUTES.ledger);
 }

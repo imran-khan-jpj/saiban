@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/tabs";
 import { useGetAllProducts } from "@/app/api/products/use-get-all";
 import type { Product } from "@/app/api/products/use-get-all";
+import { ADMIN_ROUTES } from "@/lib/admin-routes";
 import { cn } from "@/lib/utils";
 
 interface InventoryRowProps {
@@ -74,7 +75,7 @@ export function InventoryAlerts() {
           </p>
         </div>
         <Link
-          href="/admin/products"
+          href={ADMIN_ROUTES.inventory}
           className="text-xs font-medium text-foreground/70 hover:text-foreground"
         >
           View inventory

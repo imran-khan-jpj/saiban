@@ -43,6 +43,10 @@ import {
 import { useRecordPayment } from "@/app/api/customers/use-record-payment";
 import { CustomerAvatar } from "@/components/admin/customers/customer-avatar";
 import {
+  buildCustomerLedgerHref,
+  buildOrderDetailHref,
+} from "@/lib/admin-navigation";
+import {
   PaymentForm,
   type PaymentFormOutput,
 } from "@/components/admin/customers/payment-form";
@@ -319,7 +323,7 @@ export function Ledgers() {
                     <TooltipTrigger asChild>
                       <button
                         onClick={() =>
-                          router.push(`/admin/ledgers/${c._id}`)
+                          router.push(buildCustomerLedgerHref(c._id))
                         }
                         className="block w-full text-left truncate text-sm font-semibold text-foreground hover:underline underline-offset-4"
                       >
@@ -369,7 +373,7 @@ export function Ledgers() {
                   <span className="truncate capitalize">{label}</span>
                   {orderId && invoiceNumber && (
                     <Link
-                      href={`/admin/orders/${orderId}`}
+                      href={buildOrderDetailHref(orderId, { from: "ledger" })}
                       className="truncate font-mono text-xs font-medium text-foreground/80 hover:text-foreground hover:underline underline-offset-4"
                     >
                       {invoiceNumber}
@@ -472,12 +476,12 @@ export function Ledgers() {
     <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-6 px-4 pb-10 pt-6 sm:px-6">
       {/* Header */}
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div className="flex flex-col gap-1">
+        <div>
           <p className="text-xs font-medium text-muted-foreground">Finance</p>
-          <h1 className="text-3xl font-semibold tracking-tight text-foreground">
+          <h1 className="mt-1.5 text-3xl font-semibold tracking-tight text-foreground">
             Ledger
           </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <p className="mt-1.5 text-sm text-muted-foreground">
             Every credit and debit recorded across all customer accounts.
           </p>
         </div>
