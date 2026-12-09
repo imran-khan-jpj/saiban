@@ -1,46 +1,74 @@
-import { cookies } from "next/headers";
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
+import { z } from "zod";
 
-import { clearAuthCookie, setAuthCookie } from "@/lib/auth-cookie";
+import { setAuthCookie } from "@/lib/auth-cookie";
+import {
+  assertSameOrigin,
+  fetchUpstream,
+  getApiUrl,
+  noStoreJson,
+  sanitizeUpstreamError,
+} from "@/lib/server-security";
 
 export const dynamic = "force-dynamic";
 
-const API_URL = process.env.API_URL ?? process.env.NEXT_PUBLIC_API_URL;
+const loginPayloadSchema = z.object({
+  email: z.string().trim().email("Invalid email address").max(254),
+  password: z.string().min(1, "Password is required").max(256),
+});
 
 export async function POST(request: NextRequest) {
-  if (!API_URL) {
-    return NextResponse.json(
+  const csrfError = assertSameOrigin(request);
+  if (csrfError) return csrfError;
+
+  const apiUrl = getApiUrl();
+  if (!apiUrl) {
+    return noStoreJson(
       { message: "API_URL is not configured on the server" },
       { status: 500 },
     );
   }
 
-  let payload: unknown;
+  let rawBody: unknown;
   try {
-    payload = await request.json();
+    rawBody = await request.json();
   } catch {
-    return NextResponse.json(
-      { message: "Invalid JSON body" },
+    return noStoreJson({ message: "Invalid JSON body" }, { status: 400 });
+  }
+
+  const parsed = loginPayloadSchema.safeParse(rawBody);
+  if (!parsed.success) {
+    return noStoreJson(
+      { message: parsed.error.issues[0]?.message ?? "Invalid login payload" },
       { status: 400 },
     );
   }
 
-  const upstream = await fetch(`${API_URL}/api/auth/login`, {
+  const upstreamResult = await fetchUpstream(`${apiUrl}/api/auth/login`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
-    cache: "no-store",
+    body: JSON.stringify({
+      email: parsed.data.email,
+      password: parsed.data.password,
+    }),
   });
 
+  if (!upstreamResult.ok) {
+    return upstreamResult.errorResponse;
+  }
+
+  const upstream = upstreamResult.response;
   const data = await upstream.json().catch(() => ({}));
 
   if (!upstream.ok) {
-    return NextResponse.json(data, { status: upstream.status });
+    return noStoreJson(sanitizeUpstreamError(upstream.status, data), {
+      status: upstream.status,
+    });
   }
 
   const accessToken: string | undefined = data?.access_token;
   if (!accessToken) {
-    return NextResponse.json(
+    return noStoreJson(
       { message: "Login response missing access_token" },
       { status: 502 },
     );
@@ -48,5 +76,5 @@ export async function POST(request: NextRequest) {
 
   await setAuthCookie(accessToken);
 
-  return NextResponse.json({ user: data.user });
+  return noStoreJson({ user: data.user });
 }
