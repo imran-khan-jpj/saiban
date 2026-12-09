@@ -184,5 +184,9 @@ describe("buildLedgerPrintHtml", () => {
     expect(html).toMatch(/@page\s*\{[\s\S]*?margin:\s*0;/);
     expect(html.match(/Printed /g)).toHaveLength(1);
     expect(html).toContain("Computer-generated ledger statement");
+    expect(html).toContain('<div class="page-body">');
+    expect(html).toContain("padding: 0 14mm;");
+    expect(html).toContain(".transactions-table th.num,");
+    expect(html).toContain(".transactions-table td.num {");
   });
 });
