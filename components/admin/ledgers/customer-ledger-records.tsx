@@ -283,7 +283,6 @@ export function CustomerLedgerRecords({
         orderId: formData.orderId || undefined,
         amount: formData.amount,
         paymentMethod: formData.paymentMethod,
-        paymentDate: formData.paymentDate,
         note: formData.note,
       },
       {

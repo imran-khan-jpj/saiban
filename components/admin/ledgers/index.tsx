@@ -117,7 +117,6 @@ export function Ledgers() {
         orderId: formData.orderId || undefined,
         amount: formData.amount,
         paymentMethod: formData.paymentMethod,
-        paymentDate: formData.paymentDate,
         note: formData.note,
       },
       {

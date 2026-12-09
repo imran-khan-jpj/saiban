@@ -172,7 +172,6 @@ export function CustomerDetail({ customerId }: CustomerDetailProps) {
         orderId: data.orderId || undefined,
         amount: data.amount,
         paymentMethod: data.paymentMethod,
-        paymentDate: data.paymentDate,
         note: data.note,
       },
       {

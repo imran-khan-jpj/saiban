@@ -4,10 +4,8 @@ import * as React from "react";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import dayjs from "dayjs";
 
 import { Button } from "@/components/ui/button";
-import { DatePicker } from "@/components/ui/date-picker";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -51,18 +49,13 @@ const paymentFormSchema = z.object({
       "Amount must be at least PKR 0.01",
     ),
   paymentMethod: z.enum(["cash", "jazzcash", "easypaisa", "bank_transfer"]),
-  paymentDate: z.date({ message: "Payment date is required" }),
   note: z.string(),
 });
 
 export type PaymentFormValues = z.infer<typeof paymentFormSchema>;
 
-export type PaymentFormOutput = Omit<
-  PaymentFormValues,
-  "amount" | "paymentDate"
-> & {
+export type PaymentFormOutput = Omit<PaymentFormValues, "amount"> & {
   amount: number;
-  paymentDate: string;
 };
 
 export interface PaymentBalanceInput {
@@ -188,7 +181,6 @@ export function PaymentForm({
       orderId: defaultOrderId,
       amount: "",
       paymentMethod: "cash",
-      paymentDate: new Date(),
       note: "",
     },
   });
@@ -244,7 +236,6 @@ export function PaymentForm({
       ...data,
       customerId: resolvedCustomerId || undefined,
       amount: roundCurrency(Number(data.amount)),
-      paymentDate: dayjs(data.paymentDate).format("YYYY-MM-DD"),
     });
 
     reset({
@@ -252,7 +243,6 @@ export function PaymentForm({
       orderId: defaultOrderId,
       amount: "",
       paymentMethod: "cash",
-      paymentDate: new Date(),
       note: "",
     });
   };
@@ -375,65 +365,37 @@ export function PaymentForm({
         </div>
       </Field>
 
-      {/* Payment Method + Payment Date */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <Field
-          id="paymentMethod"
-          label="Payment method"
-          required
-          error={errors.paymentMethod?.message}
-        >
-          <Controller
-            name="paymentMethod"
-            control={control}
-            render={({ field }) => (
-              <Select onValueChange={field.onChange} value={field.value}>
-                <SelectTrigger
-                  id="paymentMethod"
-                  className={cn(
-                    errors.paymentMethod && "border-destructive",
-                  )}
-                >
-                  <SelectValue placeholder="Select payment method" />
-                </SelectTrigger>
-                <SelectContent>
-                  {PAYMENT_METHODS.map((m) => (
-                    <SelectItem key={m.value} value={m.value}>
-                      {m.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            )}
-          />
-        </Field>
-
-        <Field
-          id="paymentDate"
-          label="Payment date"
-          required
-          error={errors.paymentDate?.message}
-        >
-          <Controller
-            name="paymentDate"
-            control={control}
-            render={({ field }) => (
-              <DatePicker
-                id="paymentDate"
-                date={field.value}
-                onDateChange={(selected) => {
-                  if (selected) field.onChange(selected);
-                }}
-                placeholder="Select date"
-                className="h-9 w-full"
-                disabled={isSubmitting}
-                disabledDate={(date) => dayjs(date).isAfter(dayjs(), "day")}
-                error={!!errors.paymentDate}
-              />
-            )}
-          />
-        </Field>
-      </div>
+      {/* Payment Method */}
+      <Field
+        id="paymentMethod"
+        label="Payment method"
+        required
+        error={errors.paymentMethod?.message}
+      >
+        <Controller
+          name="paymentMethod"
+          control={control}
+          render={({ field }) => (
+            <Select onValueChange={field.onChange} value={field.value}>
+              <SelectTrigger
+                id="paymentMethod"
+                className={cn(
+                  errors.paymentMethod && "border-destructive",
+                )}
+              >
+                <SelectValue placeholder="Select payment method" />
+              </SelectTrigger>
+              <SelectContent>
+                {PAYMENT_METHODS.map((m) => (
+                  <SelectItem key={m.value} value={m.value}>
+                    {m.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+        />
+      </Field>
 
       <Field
         id="note"
