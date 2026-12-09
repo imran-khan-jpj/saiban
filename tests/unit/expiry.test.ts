@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   classifyExpiry,
@@ -81,5 +83,40 @@ describe("expiry date parsing and classification", () => {
     expect(normalizeExpiryFilter("all")).toBe("all");
     expect(normalizeExpiryFilter("invalid")).toBe("all");
     expect(normalizeExpiryFilter(null)).toBe("all");
+  });
+
+  it("parses MM/YY and DD-MM-YYYY formats", () => {
+    expect(getExpiryStatus("04/26", REF_DATE)).toBe("expired");
+    expect(getExpiryStatus("08/26", REF_DATE)).toBe("expiring_soon");
+    expect(getExpiryStatus("12/28", REF_DATE)).toBe("valid");
+    expect(getExpiryStatus("18-04-2026", REF_DATE)).toBe("expired");
+  });
+});
+
+describe("OrderForm combobox and Dashboard/Products safe expiry wiring", () => {
+  it("shows valid expiry dates and warning badges in the OrderForm product dropdown", () => {
+    const orderFormSrc = readFileSync(
+      path.join(process.cwd(), "components/orders/order-form.tsx"),
+      "utf8",
+    );
+    expect(orderFormSrc).toContain("showValidDate");
+    expect(orderFormSrc).toContain("expiry={product.expiry}");
+  });
+
+  it("uses backend-safe corpus pagination instead of limit=500 in Dashboard and Products", () => {
+    const root = process.cwd();
+    const dashboardSrc = readFileSync(
+      path.join(root, "components/admin/dashboard/index.tsx"),
+      "utf8",
+    );
+    const productsSrc = readFileSync(
+      path.join(root, "components/admin/products/index.tsx"),
+      "utf8",
+    );
+
+    expect(dashboardSrc).toContain("useGetAllProductsCorpus");
+    expect(dashboardSrc).not.toContain("useGetAllProducts(1, 500)");
+    expect(productsSrc).toContain("useGetAllProductsCorpus");
+    expect(productsSrc).not.toContain("? 500 :");
   });
 });

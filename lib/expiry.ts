@@ -10,7 +10,7 @@ export type ExpiryFilter = "all" | "expired" | "expiring_soon";
 /** Threshold (in days, inclusive) for flagging a medicine as expiring soon. */
 export const EXPIRING_SOON_DAYS = 90;
 
-const MONTH_YEAR_SLASH_OR_DASH = /^(\d{1,2})[/-](\d{4})$/;
+const MONTH_YEAR_SLASH_OR_DASH = /^(\d{1,2})[/-](\d{2}|\d{4})$/;
 const YEAR_MONTH_SLASH_OR_DASH = /^(\d{4})[/-](\d{1,2})$/;
 const ISO_DATE_PREFIX = /^\d{4}-\d{2}-\d{2}/;
 
@@ -28,11 +28,12 @@ export function parseExpiryDate(expiry?: string | null): Date | null {
   const raw = expiry.trim();
   if (!raw) return null;
 
-  // MM/YYYY or MM-YYYY -> end of month
+  // MM/YYYY, MM-YYYY, MM/YY, or MM-YY -> end of month
   const mmYyyy = raw.match(MONTH_YEAR_SLASH_OR_DASH);
   if (mmYyyy) {
     const month = Number(mmYyyy[1]);
-    const year = Number(mmYyyy[2]);
+    const rawYear = mmYyyy[2];
+    const year = rawYear.length === 2 ? 2000 + Number(rawYear) : Number(rawYear);
     if (month >= 1 && month <= 12) {
       return new Date(year, month, 0); // day 0 of next month = last day of `month`
     }
@@ -71,6 +72,8 @@ export function parseExpiryDate(expiry?: string | null): Date | null {
       "YYYY-MM-DD",
       "DD/MM/YYYY",
       "D/M/YYYY",
+      "DD-MM-YYYY",
+      "D-M-YYYY",
     ],
     true,
   );
