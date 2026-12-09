@@ -11,6 +11,10 @@ export interface CreateOrderPayload {
   note: string;
 }
 
+export interface CreateOrderVariables extends CreateOrderPayload {
+  idempotencyKey?: string;
+}
+
 export interface CreateOrderResponse {
   data: {
     _id: string;
@@ -32,11 +36,15 @@ export interface CreateOrderResponse {
 export const useCreateOrder = () => {
   const queryClient = useQueryClient();
 
-  return useMutation<CreateOrderResponse, Error, CreateOrderPayload>({
-    mutationFn: async (payload: CreateOrderPayload) => {
+  return useMutation<CreateOrderResponse, Error, CreateOrderVariables>({
+    mutationFn: async (payload: CreateOrderVariables) => {
+      const { idempotencyKey, ...body } = payload;
       const response = await postClient<CreateOrderResponse>({
         url: "/api/orders",
-        body: payload,
+        body,
+        fetchOptions: idempotencyKey
+          ? { headers: { "Idempotency-Key": idempotencyKey } }
+          : undefined,
       });
       return response;
     },

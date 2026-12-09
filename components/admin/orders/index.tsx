@@ -31,6 +31,7 @@ import {
 } from "@/app/api/orders/use-get-all";
 import { useConfirmOrder } from "@/app/api/orders/use-confirm";
 import { useCancelOrder } from "@/app/api/orders/use-cancel";
+import { ApiError } from "@/app/api/api-callers/client";
 import { useRecordPayment } from "@/app/api/customers/use-record-payment";
 import { CustomerAvatar } from "@/components/admin/customers/customer-avatar";
 import { buildCustomerDetailHref } from "@/lib/admin-navigation";
@@ -440,7 +441,10 @@ export function Orders() {
     });
   };
 
-  const handleRecordPayment = (data: PaymentFormOutput) => {
+  const handleRecordPayment = (
+    data: PaymentFormOutput,
+    callbacks?: { onSuccess?: () => void },
+  ) => {
     if (!paymentTarget) return;
     recordPayment.mutate(
       {
@@ -449,14 +453,20 @@ export function Orders() {
         amount: data.amount,
         paymentMethod: data.paymentMethod,
         note: data.note,
+        idempotencyKey: data.idempotencyKey,
       },
       {
         onSuccess: () => {
+          callbacks?.onSuccess?.();
           toast.success("Payment recorded");
           setPaymentTarget(null);
           queryClient.invalidateQueries({ queryKey: ["orders"] });
         },
         onError: (err) => {
+          if (err instanceof ApiError && (err.isConflict || err.isForbidden)) {
+            toast.error(err.message);
+            return;
+          }
           toast.error(`Failed to record payment: ${err.message}`);
         },
       },

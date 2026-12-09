@@ -21,6 +21,7 @@ import {
 import { useGetCustomerTransactions } from "@/app/api/customers/use-get-customer-transactions";
 import { fetchAllCustomerLedgerEntries } from "@/app/api/ledgers/use-get-customer-entries";
 import { useUpdateCustomer } from "@/app/api/customers/use-update";
+import { ApiError } from "@/app/api/api-callers/client";
 import { useRecordPayment } from "@/app/api/customers/use-record-payment";
 import { useBalanceAdjustment } from "@/app/api/customers/use-balance-adjustment";
 import { useConfirmOrder } from "@/app/api/orders/use-confirm";
@@ -46,7 +47,7 @@ import { CustomerForm, type CustomerFormPayload } from "./customer-form";
 import { PaymentForm, type PaymentFormOutput } from "./payment-form";
 import {
   BalanceAdjustmentForm,
-  type BalanceAdjustmentValues,
+  type BalanceAdjustmentOutput,
 } from "./balance-adjustment-form";
 
 interface CustomerDetailProps {
@@ -173,7 +174,10 @@ export function CustomerDetail({ customerId }: CustomerDetailProps) {
     );
   };
 
-  const handleRecordPayment = (data: PaymentFormOutput) => {
+  const handleRecordPayment = (
+    data: PaymentFormOutput,
+    callbacks?: { onSuccess?: () => void },
+  ) => {
     recordPayment.mutate(
       {
         customerId,
@@ -181,9 +185,11 @@ export function CustomerDetail({ customerId }: CustomerDetailProps) {
         amount: data.amount,
         paymentMethod: data.paymentMethod,
         note: data.note,
+        idempotencyKey: data.idempotencyKey,
       },
       {
         onSuccess: () => {
+          callbacks?.onSuccess?.();
           toast.success("Payment recorded");
           setIsPaymentDialogOpen(false);
           queryClient.invalidateQueries({
@@ -194,21 +200,34 @@ export function CustomerDetail({ customerId }: CustomerDetailProps) {
           });
         },
         onError: (err) => {
+          if (err instanceof ApiError && (err.isConflict || err.isForbidden)) {
+            toast.error(err.message);
+            return;
+          }
           toast.error(`Failed to record payment: ${err.message}`);
         },
       },
     );
   };
 
-  const handleBalanceAdjustment = (data: BalanceAdjustmentValues) => {
+  const handleBalanceAdjustment = (
+    data: BalanceAdjustmentOutput,
+    callbacks?: { onSuccess?: () => void },
+  ) => {
+    const { idempotencyKey, ...payload } = data;
     balanceAdjustment.mutate(
-      { customerId, payload: data },
+      { customerId, payload, idempotencyKey },
       {
         onSuccess: () => {
+          callbacks?.onSuccess?.();
           toast.success("Balance adjusted");
           setIsBalanceAdjustmentDialogOpen(false);
         },
         onError: (err) => {
+          if (err instanceof ApiError && (err.isConflict || err.isForbidden)) {
+            toast.error(err.message);
+            return;
+          }
           toast.error(`Failed to adjust balance: ${err.message}`);
         },
       },

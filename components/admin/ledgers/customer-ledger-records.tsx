@@ -39,6 +39,7 @@ import {
   resolveCustomerLedgerNav,
 } from "@/lib/admin-navigation";
 import { useGetCustomerById } from "@/app/api/customers/use-get-by-id";
+import { ApiError } from "@/app/api/api-callers/client";
 import { useRecordPayment } from "@/app/api/customers/use-record-payment";
 import {
   fetchAllCustomerLedgerEntries,
@@ -277,7 +278,10 @@ export function CustomerLedgerRecords({
       })
     : "";
 
-  const handleRecordPayment = (formData: PaymentFormOutput) => {
+  const handleRecordPayment = (
+    formData: PaymentFormOutput,
+    callbacks?: { onSuccess?: () => void },
+  ) => {
     recordPayment.mutate(
       {
         customerId,
@@ -285,13 +289,19 @@ export function CustomerLedgerRecords({
         amount: formData.amount,
         paymentMethod: formData.paymentMethod,
         note: formData.note,
+        idempotencyKey: formData.idempotencyKey,
       },
       {
         onSuccess: () => {
+          callbacks?.onSuccess?.();
           toast.success("Payment recorded");
           setIsPaymentDialogOpen(false);
         },
         onError: (err) => {
+          if (err instanceof ApiError && (err.isConflict || err.isForbidden)) {
+            toast.error(err.message);
+            return;
+          }
           toast.error(`Failed to record payment: ${err.message}`);
         },
       },

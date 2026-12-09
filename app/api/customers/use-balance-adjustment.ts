@@ -26,12 +26,19 @@ export const useBalanceAdjustment = () => {
   return useMutation<
     BalanceAdjustmentResponse,
     Error,
-    { customerId: string; payload: BalanceAdjustmentPayload }
+    {
+      customerId: string;
+      payload: BalanceAdjustmentPayload;
+      idempotencyKey?: string;
+    }
   >({
-    mutationFn: async ({ customerId, payload }) => {
+    mutationFn: async ({ customerId, payload, idempotencyKey }) => {
       const response = await postClient<BalanceAdjustmentResponse>({
         url: `/api/customers/${customerId}/balance-adjustments`,
         body: payload,
+        fetchOptions: idempotencyKey
+          ? { headers: { "Idempotency-Key": idempotencyKey } }
+          : undefined,
       });
       return response;
     },

@@ -57,6 +57,7 @@ import {
   roundCurrency,
 } from "@/lib/utils";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { useIdempotencyKey } from "@/hooks/use-idempotency-key";
 
 const orderFormSchema = z.object({
   customer: z.string().min(1, "Customer is required"),
@@ -87,15 +88,19 @@ const emptyOrderItem: OrderFormValues["items"][number] = {
 };
 
 interface OrderFormProps {
-  onSubmit: (data: {
-    customerId: string;
-    items: Array<{
-      productId: string;
-      quantity: number;
-      discountPercentage: number;
-    }>;
-    note: string;
-  }) => void;
+  onSubmit: (
+    data: {
+      customerId: string;
+      items: Array<{
+        productId: string;
+        quantity: number;
+        discountPercentage: number;
+      }>;
+      note: string;
+      idempotencyKey: string;
+    },
+    callbacks?: { onSuccess?: () => void },
+  ) => void;
   onCancel: () => void;
   isSubmitting?: boolean;
 }
@@ -133,6 +138,9 @@ export function OrderForm({
 
   const items = watch("items");
   const selectedCustomer = watch("customer");
+  const watchedValues = watch();
+  const { getKey: getIdempotencyKey, reset: resetIdempotencyKey } =
+    useIdempotencyKey(watchedValues);
   const [searchCustomer, setSearchCustomer] = React.useState("");
   const [searchProduct, setSearchProduct] = React.useState("");
   const debouncedSearchCustomer = useDebouncedValue(searchCustomer, 300);
@@ -368,9 +376,13 @@ export function OrderForm({
           })),
         note: data.note || "",
       };
-      onSubmit(payload);
+      const idempotencyKey = getIdempotencyKey(JSON.stringify(payload));
+      onSubmit(
+        { ...payload, idempotencyKey },
+        { onSuccess: resetIdempotencyKey },
+      );
     },
-    [onSubmit, stockLimits],
+    [getIdempotencyKey, onSubmit, resetIdempotencyKey, stockLimits],
   );
 
   const handleFormKeyDown = (e: React.KeyboardEvent<HTMLFormElement>) => {

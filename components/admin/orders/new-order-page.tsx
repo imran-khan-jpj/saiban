@@ -6,23 +6,32 @@ import { IconArrowLeft } from "@tabler/icons-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { OrderForm } from "@/components/orders/order-form";
+import { ApiError } from "@/app/api/api-callers/client";
 import {
   useCreateOrder,
-  type CreateOrderPayload,
+  type CreateOrderVariables,
 } from "@/app/api/orders/use-create";
 
 export function NewOrderPage() {
   const router = useRouter();
   const createOrder = useCreateOrder();
 
-  const handleCreateOrder = (payload: CreateOrderPayload) => {
+  const handleCreateOrder = (
+    payload: CreateOrderVariables,
+    callbacks?: { onSuccess?: () => void },
+  ) => {
     createOrder.mutate(payload, {
       onSuccess: (response) => {
+        callbacks?.onSuccess?.();
         toast.success("Order created");
         const createdId = response?.data?._id;
         router.push(createdId ? `/admin/orders/${createdId}` : "/admin/orders");
       },
       onError: (err) => {
+        if (err instanceof ApiError && (err.isConflict || err.isForbidden)) {
+          toast.error(err.message);
+          return;
+        }
         toast.error(`Failed to create order: ${err.message}`);
       },
     });

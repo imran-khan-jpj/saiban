@@ -1,5 +1,6 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { getClient } from "../api-callers/client";
+import { clampPageLimit } from "@/lib/table-utils";
 import type { ApiCurrencyAmount } from "@/lib/utils";
 
 export interface Order {
@@ -113,9 +114,10 @@ async function fetchOrdersPage(
   limit: number,
   status?: string,
 ): Promise<GetAllOrdersResponse> {
+  const safeLimit = clampPageLimit(limit);
   const params = new URLSearchParams({
     page: page.toString(),
-    limit: limit.toString(),
+    limit: safeLimit.toString(),
   });
   if (status) {
     params.append("status", status);
@@ -133,13 +135,14 @@ export const useGetAllOrders = (
   customerId?: string,
   options?: { enabled?: boolean },
 ) => {
+  const safeLimit = clampPageLimit(limit);
   return useQuery<GetAllOrdersResponse>({
-    queryKey: ["orders", page, limit, search, status, customerId],
+    queryKey: ["orders", page, safeLimit, search, status, customerId],
     enabled: options?.enabled ?? true,
     queryFn: async () => {
       const params = new URLSearchParams({
         page: page.toString(),
-        limit: limit.toString(),
+        limit: safeLimit.toString(),
       });
       if (search) {
         params.append("search", search);

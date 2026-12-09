@@ -322,3 +322,14 @@ export function resolveAdminTableState({
   if (rowCount === 0) return "empty";
   return "ready";
 }
+
+export const MAX_PAGE_LIMIT = 100;
+
+/**
+ * Clamps a pagination `limit` parameter to `[1, MAX_PAGE_LIMIT]` so callers
+ * never exceed the backend `@Max(100)` DTO cap.
+ */
+export function clampPageLimit(limit: number): number {
+  if (!Number.isFinite(limit)) return 1;
+  return Math.min(Math.max(1, Math.floor(limit)), MAX_PAGE_LIMIT);
+}

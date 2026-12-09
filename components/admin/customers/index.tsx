@@ -43,7 +43,10 @@ import {
 import { useCustomerBalancesLookup } from "@/app/api/customers/use-customer-balances-lookup";
 import { useCreateCustomer } from "@/app/api/customers/use-create";
 import { useUpdateCustomer } from "@/app/api/customers/use-update";
+import { ApiError } from "@/app/api/api-callers/client";
 import { useDeleteCustomer } from "@/app/api/customers/use-delete";
+import { isAdminRole } from "@/lib/user";
+import { useApp } from "@/providers/app-provider";
 import { formatCurrency, formatDate, formatLocation } from "@/lib/utils";
 import { mapCustomerToBusinessFields } from "@/lib/customer-utils";
 import {
@@ -143,6 +146,9 @@ export function Customers() {
     ? corpusQuery.isLoading && !data
     : paginatedQuery.isLoading;
 
+  const { user } = useApp();
+  const canDelete = isAdminRole(user?.role);
+
   const createCustomer = useCreateCustomer();
   const updateCustomer = useUpdateCustomer();
   const deleteCustomer = useDeleteCustomer();
@@ -237,9 +243,13 @@ export function Customers() {
     [],
   );
 
-  const handleDelete = React.useCallback((id: string) => {
-    setDeletingCustomerId(id);
-  }, []);
+  const handleDelete = React.useCallback(
+    (id: string) => {
+      if (!canDelete) return;
+      setDeletingCustomerId(id);
+    },
+    [canDelete],
+  );
 
   const columns = React.useMemo<ColumnDef<Customer & { id: string }>[]>(
     () => [
@@ -425,13 +435,15 @@ export function Customers() {
             <CustomerRowActions
               onView={() => handleView(row.original._id)}
               onEdit={() => handleEdit(row.original)}
-              onDelete={() => handleDelete(row.original._id)}
+              onDelete={
+                canDelete ? () => handleDelete(row.original._id) : undefined
+              }
             />
           </div>
         ),
       },
     ],
-    [handleView, handleEdit, handleDelete, balancesById, loadingBalanceIds],
+    [canDelete, handleView, handleEdit, handleDelete, balancesById, loadingBalanceIds],
   );
 
   const handleAddCustomer = (payload: CustomerFormPayload) => {
@@ -464,14 +476,18 @@ export function Customers() {
   };
 
   const handleConfirmDelete = () => {
-    if (!deletingCustomerId) return;
+    if (!canDelete || !deletingCustomerId) return;
     deleteCustomer.mutate(deletingCustomerId, {
       onSuccess: () => {
         toast.success("Customer deleted");
         setDeletingCustomerId(null);
       },
       onError: (err) => {
-        toast.error(`Failed to delete customer: ${err.message}`);
+        if (err instanceof ApiError && err.isForbidden) {
+          toast.error(err.message);
+        } else {
+          toast.error(`Failed to delete customer: ${err.message}`);
+        }
         setDeletingCustomerId(null);
       },
     });

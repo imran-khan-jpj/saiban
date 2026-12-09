@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { z } from "zod";
 
+import { FORBIDDEN_ERROR_MESSAGE } from "@/lib/api-error";
 import {
   assertSameOrigin,
   fetchUpstream,
@@ -9,6 +10,7 @@ import {
   sanitizeUpstreamError,
   verifyServerAdminSession,
 } from "@/lib/server-security";
+import { isAdminRole } from "@/lib/user";
 
 export const dynamic = "force-dynamic";
 
@@ -26,9 +28,9 @@ export async function POST(request: NextRequest) {
   if (csrfError) return csrfError;
 
   const adminUser = await verifyServerAdminSession();
-  if (!adminUser) {
+  if (!adminUser || !isAdminRole(adminUser.role)) {
     return noStoreJson(
-      { message: "Forbidden: admin session required to register accounts" },
+      { message: FORBIDDEN_ERROR_MESSAGE },
       { status: 403 },
     );
   }

@@ -19,6 +19,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { cn, CURRENCY_PREFIX } from "@/lib/utils";
+import { useIdempotencyKey } from "@/hooks/use-idempotency-key";
 
 const balanceAdjustmentSchema = z.object({
   amount: z.number().positive("Amount must be positive"),
@@ -28,8 +29,15 @@ const balanceAdjustmentSchema = z.object({
 
 export type BalanceAdjustmentValues = z.infer<typeof balanceAdjustmentSchema>;
 
+export type BalanceAdjustmentOutput = BalanceAdjustmentValues & {
+  idempotencyKey: string;
+};
+
 interface BalanceAdjustmentFormProps {
-  onSubmit: (data: BalanceAdjustmentValues) => void;
+  onSubmit: (
+    data: BalanceAdjustmentOutput,
+    callbacks?: { onSuccess?: () => void },
+  ) => void;
   onCancel: () => void;
   isSubmitting?: boolean;
 }
@@ -83,6 +91,7 @@ export function BalanceAdjustmentForm({
     formState: { errors },
     reset,
     control,
+    watch,
   } = useForm<BalanceAdjustmentValues>({
     resolver: zodResolver(balanceAdjustmentSchema),
     defaultValues: {
@@ -92,9 +101,21 @@ export function BalanceAdjustmentForm({
     },
   });
 
+  const watchedValues = watch();
+  const { getKey: getIdempotencyKey, reset: resetIdempotencyKey } =
+    useIdempotencyKey(watchedValues);
+
   const handleFormSubmit = (data: BalanceAdjustmentValues) => {
-    onSubmit(data);
-    reset({ amount: 0, direction: "customer_owes", note: "" });
+    const idempotencyKey = getIdempotencyKey(JSON.stringify(data));
+    onSubmit(
+      { ...data, idempotencyKey },
+      {
+        onSuccess: () => {
+          resetIdempotencyKey();
+          reset({ amount: 0, direction: "customer_owes", note: "" });
+        },
+      },
+    );
   };
 
   return (

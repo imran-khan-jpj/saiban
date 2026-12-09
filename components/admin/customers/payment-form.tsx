@@ -24,6 +24,7 @@ import {
   type StatusBadgeVariant,
 } from "@/components/common/status-badge";
 import { useGetCustomerById } from "@/app/api/customers/use-get-by-id";
+import { useIdempotencyKey } from "@/hooks/use-idempotency-key";
 import {
   computeBalanceAfterPayment,
   getFullBalancePayableAmount,
@@ -62,6 +63,7 @@ export type PaymentFormValues = z.infer<typeof paymentFormSchema>;
 
 export type PaymentFormOutput = Omit<PaymentFormValues, "amount"> & {
   amount: number;
+  idempotencyKey: string;
 };
 
 export interface PaymentBalanceInput {
@@ -71,7 +73,10 @@ export interface PaymentBalanceInput {
 }
 
 interface PaymentFormProps {
-  onSubmit: (data: PaymentFormOutput) => void;
+  onSubmit: (
+    data: PaymentFormOutput,
+    callbacks?: { onSuccess?: () => void },
+  ) => void;
   onCancel: () => void;
   isSubmitting?: boolean;
   defaultOrderId?: string;
@@ -189,6 +194,9 @@ export function PaymentForm({
 
   const selectedCustomerId = watch("customerId") || "";
   const watchedAmount = watch("amount") || "";
+  const watchedValues = watch();
+  const { getKey: getIdempotencyKey, reset: resetIdempotencyKey } =
+    useIdempotencyKey(watchedValues);
   const activeCustomerId = showCustomerSelector
     ? selectedCustomerId
     : customerId || "";
@@ -234,19 +242,28 @@ export function PaymentForm({
       return;
     }
 
-    onSubmit({
+    const payload = {
       ...data,
       customerId: resolvedCustomerId || undefined,
       amount: roundCurrency(Number(data.amount)),
-    });
+    };
+    const idempotencyKey = getIdempotencyKey(JSON.stringify(payload));
 
-    reset({
-      customerId: initialCustomerId,
-      orderId: defaultOrderId,
-      amount: "",
-      paymentMethod: "cash",
-      note: "",
-    });
+    onSubmit(
+      { ...payload, idempotencyKey },
+      {
+        onSuccess: () => {
+          resetIdempotencyKey();
+          reset({
+            customerId: initialCustomerId,
+            orderId: defaultOrderId,
+            amount: "",
+            paymentMethod: "cash",
+            note: "",
+          });
+        },
+      },
+    );
   };
 
   return (
