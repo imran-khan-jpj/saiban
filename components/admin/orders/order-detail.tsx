@@ -1,8 +1,7 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import {
@@ -13,10 +12,10 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
-  IconArrowLeft,
   IconCash,
   IconCalendar,
   IconNote,
+  IconPrinter,
   IconReceipt,
 } from "@tabler/icons-react";
 import { toast } from "sonner";
@@ -25,15 +24,26 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useGetOrderById } from "@/app/api/orders/use-get-by-id";
 import { useRecordPayment } from "@/app/api/customers/use-record-payment";
 import { GeneratePDF } from "@/components/orders/generate-pdf";
+import { InvoicePrintPreviewDialog } from "@/components/orders/invoice-print-preview-dialog";
 import { StatusBadge } from "@/components/common/status-badge";
+import { AdminDetailBreadcrumb } from "@/components/admin/shared/detail-breadcrumb";
+import { resolveOrderDetailNav } from "@/lib/admin-navigation";
 import { formatDate } from "@/lib/utils";
 import { formatOrderIdentifier } from "@/lib/order-identifier";
+import {
+  loadInvoiceWarrantyNote,
+  saveInvoiceWarrantyNote,
+} from "@/lib/invoice-warranty-storage";
 import { DEFAULT_INVOICE_WARRANTY_NOTE } from "@/components/orders/constants";
 import {
   PaymentForm,
   type PaymentFormOutput,
 } from "@/components/admin/customers/payment-form";
 
+import {
+  InvoiceWarrantyCard,
+  type WarrantySaveStatus,
+} from "./invoice-warranty-card";
 import { OrderCustomerCard } from "./order-customer-card";
 import { OrderItemsTable } from "./order-items-table";
 import { OrderSummaryCard } from "./order-summary-card";
@@ -43,12 +53,63 @@ interface OrderDetailProps {
 }
 
 export function OrderDetail({ orderId }: OrderDetailProps) {
-  const router = useRouter();
+  const searchParams = useSearchParams();
   const queryClient = useQueryClient();
   const [isPaymentDialogOpen, setIsPaymentDialogOpen] = React.useState(false);
-  const [customNote, setCustomNote] = React.useState(
+  const [isPrintPreviewOpen, setIsPrintPreviewOpen] = React.useState(false);
+
+  const [savedNote, setSavedNote] = React.useState(
     DEFAULT_INVOICE_WARRANTY_NOTE,
   );
+  const [draftNote, setDraftNote] = React.useState(
+    DEFAULT_INVOICE_WARRANTY_NOTE,
+  );
+  const [savedAt, setSavedAt] = React.useState<string | null>(null);
+  const [saveStatus, setSaveStatus] =
+    React.useState<WarrantySaveStatus>("idle");
+  const [saveError, setSaveError] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    const loaded = loadInvoiceWarrantyNote(orderId);
+    setSavedNote(loaded.note);
+    setDraftNote(loaded.note);
+    setSavedAt(loaded.savedAt);
+    setSaveStatus(loaded.isCustom ? "saved" : "idle");
+    setSaveError(null);
+  }, [orderId]);
+
+  const isWarrantyDirty = draftNote !== savedNote;
+
+  const handleDraftNoteChange = (value: string) => {
+    setDraftNote(value);
+    if (saveError) {
+      setSaveError(null);
+    }
+    if (saveStatus === "error" || saveStatus === "saved") {
+      setSaveStatus("idle");
+    }
+  };
+
+  const handleSaveWarrantyNote = () => {
+    setSaveStatus("saving");
+    setSaveError(null);
+
+    const result = saveInvoiceWarrantyNote(orderId, draftNote);
+    if (result.ok) {
+      setSavedNote(draftNote);
+      setSavedAt(result.savedAt);
+      setSaveStatus("saved");
+      toast.success("Invoice warranty note saved");
+    } else {
+      setSaveStatus("error");
+      setSaveError(result.error);
+      toast.error(result.error);
+    }
+  };
+
+  const handleResetWarrantyDefault = () => {
+    handleDraftNoteChange(DEFAULT_INVOICE_WARRANTY_NOTE);
+  };
 
   const { data: order, isLoading, isError } = useGetOrderById(orderId);
   const recordPayment = useRecordPayment();
@@ -95,21 +156,15 @@ export function OrderDetail({ orderId }: OrderDetailProps) {
   }
 
   const orderNumber = formatOrderIdentifier(order);
+  const nav = resolveOrderDetailNav(searchParams, `Order ${orderNumber}`);
 
   return (
     <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-6 px-4 pb-10 pt-6 sm:px-6">
-      {/* Back link */}
-      <Link
-        href="/admin/orders"
-        className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors w-fit"
-        onClick={(e) => {
-          e.preventDefault();
-          router.push("/admin/orders");
-        }}
-      >
-        <IconArrowLeft className="h-3.5 w-3.5" />
-        All orders
-      </Link>
+      <AdminDetailBreadcrumb
+        backHref={nav.backHref}
+        backLabel={nav.backLabel}
+        breadcrumbs={nav.breadcrumbs}
+      />
 
       {/* Header */}
       <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
@@ -139,7 +194,15 @@ export function OrderDetail({ orderId }: OrderDetailProps) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <GeneratePDF order={order} customNote={customNote} buttonOnly />
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setIsPrintPreviewOpen(true)}
+          >
+            <IconPrinter className="mr-1.5 h-4 w-4" />
+            Print Preview
+          </Button>
+          <GeneratePDF order={order} customNote={savedNote} buttonOnly />
           <Button onClick={() => setIsPaymentDialogOpen(true)}>
             <IconCash className="h-4 w-4 mr-1.5" />
             Record payment
@@ -149,7 +212,11 @@ export function OrderDetail({ orderId }: OrderDetailProps) {
 
       {order.note && order.note.trim().length > 0 ? (
         <div className="grid gap-4 lg:grid-cols-2">
-          <OrderCustomerCard customer={order.customerId} />
+          <OrderCustomerCard
+            customer={order.customerId}
+            orderId={orderId}
+            orderLabel={orderNumber}
+          />
           <section className="rounded-xl border bg-card">
             <header className="flex items-center gap-2 border-b px-5 py-3">
               <IconNote className="h-4 w-4 text-muted-foreground" />
@@ -167,7 +234,11 @@ export function OrderDetail({ orderId }: OrderDetailProps) {
           </section>
         </div>
       ) : (
-        <OrderCustomerCard customer={order.customerId} />
+        <OrderCustomerCard
+          customer={order.customerId}
+          orderId={orderId}
+          orderLabel={orderNumber}
+        />
       )}
 
       <OrderItemsTable items={order.items} />
@@ -176,24 +247,27 @@ export function OrderDetail({ orderId }: OrderDetailProps) {
         <OrderSummaryCard order={order} />
 
         {/* Notes & warranty */}
-        <section className="rounded-xl border bg-card flex flex-col">
-          <header className="border-b px-5 py-3">
-            <h2 className="text-base font-semibold tracking-tight text-foreground">
-              Invoice warranty
-            </h2>
-          </header>
-          <div className="flex-1 px-5 py-4 flex flex-col gap-3">
-            <div className="flex-1">
-              <GeneratePDF
-                order={order}
-                customNote={customNote}
-                onNoteChange={setCustomNote}
-                textareaOnly
-              />
-            </div>
-          </div>
-        </section>
+        <InvoiceWarrantyCard
+          draftNote={draftNote}
+          isDirty={isWarrantyDirty}
+          saveStatus={saveStatus}
+          savedAt={savedAt}
+          saveError={saveError}
+          onDraftChange={handleDraftNoteChange}
+          onSave={handleSaveWarrantyNote}
+          onResetDefault={handleResetWarrantyDefault}
+        />
       </div>
+
+      {/* Invoice print preview dialog & dedicated print portal */}
+      <InvoicePrintPreviewDialog
+        order={order}
+        orderNumber={orderNumber}
+        customNote={savedNote}
+        open={isPrintPreviewOpen}
+        onOpenChange={setIsPrintPreviewOpen}
+        hasUnsavedWarrantyNote={isWarrantyDirty}
+      />
 
       {/* Record payment dialog */}
       <Dialog open={isPaymentDialogOpen} onOpenChange={setIsPaymentDialogOpen}>
