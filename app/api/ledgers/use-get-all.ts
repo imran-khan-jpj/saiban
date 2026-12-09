@@ -72,9 +72,11 @@ export const useGetAllLedgerEntries = (
   customerId?: string,
   startDate?: string,
   endDate?: string,
+  options?: { enabled?: boolean },
 ) => {
   return useQuery<GetAllLedgerEntriesResponse>({
     queryKey: ["ledger-entries", page, limit, customerId, startDate, endDate],
+    enabled: options?.enabled ?? true,
     queryFn: async () => {
       const params = new URLSearchParams({
         page: page.toString(),
@@ -89,6 +91,73 @@ export const useGetAllLedgerEntries = (
         url: `/api/ledger/entries?${params.toString()}`,
       });
       return response;
+    },
+    placeholderData: keepPreviousData,
+  });
+};
+
+const MAX_CORPUS_PAGES = 10;
+
+/**
+ * Fetches all ledger entry pages (capped safely at `MAX_CORPUS_PAGES` × 100)
+ * so client-side transaction-type filtering and column sorting work across pages.
+ */
+export const useGetAllLedgerEntriesCorpus = (
+  customerId?: string,
+  startDate?: string,
+  endDate?: string,
+  enabled: boolean = false,
+) => {
+  return useQuery<GetAllLedgerEntriesResponse>({
+    queryKey: [
+      "ledger-entries",
+      "corpus",
+      customerId ?? "",
+      startDate ?? "",
+      endDate ?? "",
+    ],
+    enabled,
+    queryFn: async () => {
+      const pageSize = 100;
+      const allEntries: LedgerEntry[] = [];
+      const seenIds = new Set<string>();
+      let page = 1;
+      let totalPages = 1;
+      let total = 0;
+
+      while (page <= totalPages && page <= MAX_CORPUS_PAGES) {
+        const params = new URLSearchParams({
+          page: page.toString(),
+          limit: pageSize.toString(),
+        });
+        if (customerId) params.append("customerId", customerId);
+        if (startDate) params.append("startDate", startDate);
+        if (endDate) params.append("endDate", endDate);
+
+        const response = await getClient<GetAllLedgerEntriesResponse>({
+          url: `/api/ledger/entries?${params.toString()}`,
+        });
+
+        for (const entry of response.data ?? []) {
+          if (!seenIds.has(entry._id)) {
+            seenIds.add(entry._id);
+            allEntries.push(entry);
+          }
+        }
+        total = response.pagination?.total ?? allEntries.length;
+        totalPages = Math.max(1, response.pagination?.pages ?? 1);
+        page += 1;
+      }
+
+      return {
+        data: allEntries,
+        pagination: {
+          page: 1,
+          limit: allEntries.length,
+          total,
+          pages: 1,
+        },
+      };
     },
     placeholderData: keepPreviousData,
   });

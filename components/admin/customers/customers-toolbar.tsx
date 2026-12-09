@@ -35,7 +35,7 @@ export function CustomersToolbar({
           type="search"
           name="customers-list-search"
           autoComplete="off"
-          placeholder="Search customers by name…"
+          placeholder="Search by name, city, or phone..."
           value={searchInput}
           readOnly={!searchEditable}
           onFocus={() => setSearchEditable(true)}

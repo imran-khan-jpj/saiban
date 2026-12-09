@@ -11,9 +11,12 @@ import {
   flexRender,
   getCoreRowModel,
   getPaginationRowModel,
+  getSortedRowModel,
   useReactTable,
+  type Column,
   type ColumnDef,
   type PaginationState,
+  type SortingState,
   type Updater,
   type VisibilityState,
 } from "@tanstack/react-table";
@@ -37,6 +40,61 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
+
+export function SortableHeader<TData, TValue>({
+  column,
+  label,
+  align = "left",
+  className,
+}: {
+  column: Column<TData, TValue>;
+  label: string;
+  align?: "left" | "center" | "right";
+  className?: string;
+}) {
+  const sorted = column.getIsSorted();
+
+  return (
+    <button
+      type="button"
+      onClick={() => column.toggleSorting(sorted === "asc")}
+      className={cn(
+        "group inline-flex w-full cursor-pointer select-none items-center gap-1.5 font-medium transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring rounded-sm",
+        align === "right" && "justify-end",
+        align === "center" && "justify-center",
+        align === "left" && "justify-start",
+        sorted ? "text-foreground" : "text-muted-foreground",
+        className,
+      )}
+      aria-label={`Sort by ${label} ${sorted === "asc" ? "descending" : "ascending"}`}
+    >
+      <span>{label}</span>
+      {sorted === "asc" ? (
+        <span
+          aria-hidden="true"
+          className="inline-flex w-3 shrink-0 justify-center text-[10px] leading-none text-foreground"
+        >
+          ▲
+        </span>
+      ) : sorted === "desc" ? (
+        <span
+          aria-hidden="true"
+          className="inline-flex w-3 shrink-0 justify-center text-[10px] leading-none text-foreground"
+        >
+          ▼
+        </span>
+      ) : (
+        <span
+          aria-hidden="true"
+          className="inline-flex w-3 shrink-0 flex-col items-center justify-center text-[7px] leading-[7px] text-muted-foreground/50 transition-opacity opacity-50 group-hover:opacity-100"
+        >
+          <span>▲</span>
+          <span>▼</span>
+        </span>
+      )}
+    </button>
+  );
+}
 
 // Helper function to create default columns with optional select
 export function createDefaultColumns<TData extends { id: number | string }>(
@@ -82,6 +140,9 @@ export function DataTable<TData extends { id: number | string }>({
   onPaginationChange,
   pagination: externalPagination,
   manualPagination = false,
+  sorting: externalSorting,
+  onSortingChange,
+  manualSorting = false,
   isFetching = false,
   onRowClick,
 }: {
@@ -97,6 +158,9 @@ export function DataTable<TData extends { id: number | string }>({
   }) => void;
   pagination?: { pageIndex: number; pageSize: number };
   manualPagination?: boolean;
+  sorting?: SortingState;
+  onSortingChange?: (sorting: SortingState) => void;
+  manualSorting?: boolean;
   /** When true, pagination buttons are disabled and a small spinner is
    * shown next to the page indicator so users know data is being refreshed. */
   isFetching?: boolean;
@@ -110,9 +174,13 @@ export function DataTable<TData extends { id: number | string }>({
     pageIndex: 0,
     pageSize: 10,
   });
+  const [internalSorting, setInternalSorting] = React.useState<SortingState>(
+    [],
+  );
 
   // Use external pagination if provided, otherwise use internal
   const pagination = externalPagination || internalPagination;
+  const sorting = externalSorting ?? internalSorting;
 
   const handlePaginationChange = React.useCallback(
     (updaterOrValue: Updater<PaginationState>) => {
@@ -130,6 +198,22 @@ export function DataTable<TData extends { id: number | string }>({
     [pagination, onPaginationChange],
   );
 
+  const handleSortingChange = React.useCallback(
+    (updaterOrValue: Updater<SortingState>) => {
+      const newSorting =
+        typeof updaterOrValue === "function"
+          ? updaterOrValue(sorting)
+          : updaterOrValue;
+
+      if (onSortingChange) {
+        onSortingChange(newSorting);
+      } else {
+        setInternalSorting(newSorting);
+      }
+    },
+    [sorting, onSortingChange],
+  );
+
   const columns = React.useMemo(
     () => createDefaultColumns(userColumns, enableRowSelection),
     [userColumns, enableRowSelection],
@@ -143,15 +227,19 @@ export function DataTable<TData extends { id: number | string }>({
       columnVisibility,
       rowSelection,
       pagination,
+      sorting,
     },
     manualPagination: manualPagination,
+    manualSorting: manualSorting,
     getRowId: (row) => row.id.toString(),
     enableRowSelection: true,
     onRowSelectionChange: setRowSelection,
     onColumnVisibilityChange: setColumnVisibility,
     onPaginationChange: handlePaginationChange,
+    onSortingChange: handleSortingChange,
     getCoreRowModel: getCoreRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
+    getSortedRowModel: getSortedRowModel(),
   });
 
   const scrollContainerRef = React.useRef<HTMLDivElement>(null);
@@ -198,10 +286,19 @@ export function DataTable<TData extends { id: number | string }>({
                     const isPinnedRight =
                       pinRightColumn &&
                       idx === headerGroup.headers.length - 1;
+                    const sorted = header.column.getIsSorted();
+                    const ariaSort = header.column.getCanSort()
+                      ? sorted === "asc"
+                        ? "ascending"
+                        : sorted === "desc"
+                          ? "descending"
+                          : "none"
+                      : undefined;
                     return (
                       <TableHead
                         key={header.id}
                         colSpan={header.colSpan}
+                        aria-sort={ariaSort}
                         style={{ width: header.getSize() }}
                         className={cn(
                           "sticky top-0 z-10 border-b bg-muted whitespace-nowrap",

@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ColumnDef } from "@tanstack/react-table";
+import { ColumnDef, type SortingState } from "@tanstack/react-table";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -32,10 +32,11 @@ import {
 } from "@tabler/icons-react";
 import { toast } from "sonner";
 
-import { DataTable } from "@/components/data-table";
+import { DataTable, SortableHeader } from "@/components/data-table";
 import {
   fetchAllLedgerEntries,
   useGetAllLedgerEntries,
+  useGetAllLedgerEntriesCorpus,
   type LedgerEntry,
 } from "@/app/api/ledgers/use-get-all";
 import { useRecordPayment } from "@/app/api/customers/use-record-payment";
@@ -55,8 +56,14 @@ import {
   normalizeOrderNote,
   resolveLedgerOrderReference,
 } from "@/lib/order-identifier";
-import { formatCurrency, formatDate } from "@/lib/utils";
+import { formatCurrency, formatDate, parseCurrency } from "@/lib/utils";
 import { cn } from "@/lib/utils";
+import {
+  matchesLedgerTransactionType,
+  parseTimestamp,
+  sortRows,
+  type LedgerTransactionTypeFilter,
+} from "@/lib/table-utils";
 import dayjs from "dayjs";
 
 import { LedgersToolbar } from "./ledgers-toolbar";
@@ -78,8 +85,11 @@ const SOURCE_ICONS: Record<string, React.ComponentType<{ className?: string }>> 
 export function Ledgers() {
   const router = useRouter();
   const [customerId, setCustomerId] = React.useState("");
+  const [transactionType, setTransactionType] =
+    React.useState<LedgerTransactionTypeFilter>("all");
   const [startDate, setStartDate] = React.useState<Date | undefined>();
   const [endDate, setEndDate] = React.useState<Date | undefined>();
+  const [sorting, setSorting] = React.useState<SortingState>([]);
   const [isPaymentDialogOpen, setIsPaymentDialogOpen] = React.useState(false);
   const [isExporting, setIsExporting] = React.useState(false);
   const [isPrinting, setIsPrinting] = React.useState(false);
@@ -92,7 +102,7 @@ export function Ledgers() {
 
   React.useEffect(() => {
     setPagination((prev) => ({ ...prev, pageIndex: 0 }));
-  }, [customerId, startDate, endDate]);
+  }, [customerId, transactionType, startDate, endDate, sorting]);
 
   const startDateParam = startDate
     ? dayjs(startDate).format("YYYY-MM-DD")
@@ -101,12 +111,60 @@ export function Ledgers() {
     ? dayjs(endDate).format("YYYY-MM-DD")
     : undefined;
 
-  const { data, isLoading, isFetching, isError, error } = useGetAllLedgerEntries(
+  const isTypeFiltered = transactionType !== "all";
+  const useClientCorpus = isTypeFiltered || sorting.length > 0;
+
+  const paginatedQuery = useGetAllLedgerEntries(
     pagination.pageIndex + 1,
     pagination.pageSize,
     customerId || undefined,
     startDateParam,
     endDateParam,
+    { enabled: !useClientCorpus },
+  );
+  const corpusQuery = useGetAllLedgerEntriesCorpus(
+    customerId || undefined,
+    startDateParam,
+    endDateParam,
+    useClientCorpus,
+  );
+
+  const data = useClientCorpus
+    ? (corpusQuery.data ?? paginatedQuery.data)
+    : paginatedQuery.data;
+  const isFetching = useClientCorpus
+    ? corpusQuery.isFetching
+    : paginatedQuery.isFetching;
+  const isError = useClientCorpus
+    ? corpusQuery.isError && !data
+    : paginatedQuery.isError;
+  const error = useClientCorpus ? corpusQuery.error : paginatedQuery.error;
+  const isLoading = useClientCorpus
+    ? corpusQuery.isLoading && !data
+    : paginatedQuery.isLoading;
+
+  const applyFilterAndSort = React.useCallback(
+    <T extends LedgerEntry>(list: readonly T[]): T[] => {
+      const filtered = isTypeFiltered
+        ? list.filter((entry) =>
+            matchesLedgerTransactionType(entry, transactionType),
+          )
+        : [...list];
+
+      if (sorting.length === 0) return filtered;
+
+      return sortRows(filtered, sorting, (entry, columnId) => {
+        switch (columnId) {
+          case "createdAt":
+            return parseTimestamp(entry.createdAt);
+          case "amount":
+            return parseCurrency(entry.amount);
+          default:
+            return null;
+        }
+      });
+    },
+    [isTypeFiltered, transactionType, sorting],
   );
 
   const handleRecordPayment = (formData: PaymentFormOutput) => {
@@ -134,11 +192,12 @@ export function Ledgers() {
   const handleExportCsv = async () => {
     try {
       setIsExporting(true);
-      const allEntries = await fetchAllLedgerEntries({
+      const rawEntries = await fetchAllLedgerEntries({
         customerId: customerId || undefined,
         startDate: startDateParam,
         endDate: endDateParam,
       });
+      const allEntries = applyFilterAndSort(rawEntries);
       if (allEntries.length === 0) {
         toast.info("No ledger entries to export");
         return;
@@ -161,11 +220,12 @@ export function Ledgers() {
   const handlePrintLedger = async () => {
     try {
       setIsPrinting(true);
-      const allEntries = await fetchAllLedgerEntries({
+      const rawEntries = await fetchAllLedgerEntries({
         customerId: customerId || undefined,
         startDate: startDateParam,
         endDate: endDateParam,
       });
+      const allEntries = applyFilterAndSort(rawEntries);
       if (allEntries.length === 0) {
         toast.info("No ledger entries to print");
         return;
@@ -186,7 +246,7 @@ export function Ledgers() {
     }
   };
 
-  const entries = React.useMemo(
+  const allMappedEntries = React.useMemo(
     () =>
       (data?.data || []).map((e) => ({
         ...e,
@@ -194,6 +254,36 @@ export function Ledgers() {
       })),
     [data],
   );
+
+  const filteredEntries = React.useMemo(
+    () => applyFilterAndSort(allMappedEntries),
+    [allMappedEntries, applyFilterAndSort],
+  );
+
+  const effectivePageIndex = React.useMemo(() => {
+    if (!useClientCorpus) return pagination.pageIndex;
+    const maxPageIndex = Math.max(
+      0,
+      Math.ceil(filteredEntries.length / pagination.pageSize) - 1,
+    );
+    return Math.min(pagination.pageIndex, maxPageIndex);
+  }, [
+    filteredEntries.length,
+    useClientCorpus,
+    pagination.pageIndex,
+    pagination.pageSize,
+  ]);
+
+  const entries = React.useMemo(() => {
+    if (!useClientCorpus) return filteredEntries;
+    const start = effectivePageIndex * pagination.pageSize;
+    return filteredEntries.slice(start, start + pagination.pageSize);
+  }, [
+    filteredEntries,
+    useClientCorpus,
+    effectivePageIndex,
+    pagination.pageSize,
+  ]);
 
   const invoiceByOrderId = useOrderInvoiceLookup(entries);
 
@@ -203,6 +293,7 @@ export function Ledgers() {
         accessorKey: "customerId",
         header: "Customer",
         size: 260,
+        enableSorting: false,
         cell: ({ row }) => {
           const c = row.original.customerId;
           if (typeof c === "string") {
@@ -252,6 +343,7 @@ export function Ledgers() {
         accessorKey: "sourceType",
         header: "Source",
         size: 240,
+        enableSorting: false,
         cell: ({ row }) => {
           const Icon = SOURCE_ICONS[row.original.sourceType] ?? IconReceipt;
           const label =
@@ -297,8 +389,8 @@ export function Ledgers() {
       },
       {
         accessorKey: "createdAt",
-        header: "Date",
-        size: 110,
+        header: ({ column }) => <SortableHeader column={column} label="Date" />,
+        size: 115,
         cell: ({ row }) => (
           <div className="text-xs text-muted-foreground tabular-nums">
             {formatDate(row.original.createdAt)}
@@ -309,6 +401,7 @@ export function Ledgers() {
         accessorKey: "entryType",
         header: "Type",
         size: 100,
+        enableSorting: false,
         cell: ({ row }) => {
           const isDebit = row.original.entryType === "debit";
           return (
@@ -332,7 +425,9 @@ export function Ledgers() {
       },
       {
         accessorKey: "amount",
-        header: () => <div className="text-right">Amount</div>,
+        header: ({ column }) => (
+          <SortableHeader column={column} label="Amount" align="right" />
+        ),
         size: 145,
         cell: ({ row }) => {
           const isDebit = row.original.entryType === "debit";
@@ -355,10 +450,15 @@ export function Ledgers() {
     [router, invoiceByOrderId],
   );
 
-  const totalCount = data?.pagination.total ?? 0;
+  const totalCount = useClientCorpus
+    ? filteredEntries.length
+    : (data?.pagination.total ?? 0);
+  const pageCount = useClientCorpus
+    ? Math.max(1, Math.ceil(filteredEntries.length / pagination.pageSize))
+    : data?.pagination.pages;
   const showingFrom =
-    entries.length === 0 ? 0 : pagination.pageIndex * pagination.pageSize + 1;
-  const showingTo = pagination.pageIndex * pagination.pageSize + entries.length;
+    entries.length === 0 ? 0 : effectivePageIndex * pagination.pageSize + 1;
+  const showingTo = effectivePageIndex * pagination.pageSize + entries.length;
 
   return (
     <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-6 px-4 pb-10 pt-6 sm:px-6">
@@ -411,6 +511,8 @@ export function Ledgers() {
       <LedgersToolbar
         customerId={customerId}
         onCustomerIdChange={setCustomerId}
+        transactionType={transactionType}
+        onTransactionTypeChange={setTransactionType}
         startDate={startDate}
         endDate={endDate}
         onStartDateChange={setStartDate}
@@ -456,9 +558,12 @@ export function Ledgers() {
               columns={columns}
               enableRowSelection={false}
               manualPagination={true}
-              pageCount={data?.pagination.pages}
+              pageCount={pageCount}
               pagination={pagination}
               onPaginationChange={setPagination}
+              sorting={sorting}
+              onSortingChange={setSorting}
+              manualSorting={true}
               isFetching={isFetching}
             />
           )}
