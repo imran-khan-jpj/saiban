@@ -61,7 +61,6 @@ export function OrderDetail({ orderId }: OrderDetailProps) {
         orderId,
         amount: data.amount,
         paymentMethod: data.paymentMethod,
-        paymentDate: data.paymentDate,
         note: data.note,
       },
       {

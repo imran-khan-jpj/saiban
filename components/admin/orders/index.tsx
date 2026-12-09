@@ -328,7 +328,6 @@ export function Orders() {
         orderId: paymentTarget.orderId,
         amount: data.amount,
         paymentMethod: data.paymentMethod,
-        paymentDate: data.paymentDate,
         note: data.note,
       },
       {
