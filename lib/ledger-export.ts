@@ -33,6 +33,61 @@ const SOURCE_LABELS: Record<string, string> = {
   refund: "Refund",
 };
 
+const FILENAME_INVALID_CHARS = /[\\/:*?"<>|]/g;
+
+/** Title-case ("ashraf centre" -> "Ashraf Centre") + collapse repeated spaces. */
+function titleCase(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim()
+    .split(" ")
+    .map((w) => (w ? w.charAt(0).toUpperCase() + w.slice(1) : ""))
+    .join(" ");
+}
+
+/** Strip filesystem-reserved characters and collapse whitespace. */
+function sanitizeForFilename(text: string): string {
+  return text.replace(FILENAME_INVALID_CHARS, "").replace(/\s+/g, " ").trim();
+}
+
+export interface BuildLedgerFileNameOptions {
+  customerName?: string;
+  startDate?: Date;
+  endDate?: Date;
+  extension?: "csv" | "pdf";
+  now?: Date;
+}
+
+/**
+ * Build a friendly ledger export filename matching the invoice naming convention:
+ * `Saiban Ledger {DateOrPeriod} - {Customer Name}[.{ext}]`
+ *
+ * Examples:
+ * - `Saiban Ledger 2026-12-09 - Ashraf Centre.csv`
+ * - `Saiban Ledger 2026-12-01 to 2026-12-09 - Ashraf Centre`
+ */
+export function buildLedgerFileName(
+  options: BuildLedgerFileNameOptions = {},
+): string {
+  const safeCustomerName =
+    sanitizeForFilename(titleCase(options.customerName ?? "")) || "Customer";
+
+  let datePart: string;
+  if (options.startDate && options.endDate) {
+    datePart = `${dayjs(options.startDate).format("YYYY-MM-DD")} to ${dayjs(options.endDate).format("YYYY-MM-DD")}`;
+  } else if (options.startDate) {
+    datePart = `From ${dayjs(options.startDate).format("YYYY-MM-DD")}`;
+  } else if (options.endDate) {
+    datePart = `Until ${dayjs(options.endDate).format("YYYY-MM-DD")}`;
+  } else {
+    datePart = dayjs(options.now).format("YYYY-MM-DD");
+  }
+
+  const base = `Saiban Ledger ${datePart} - ${safeCustomerName}`;
+  return options.extension ? `${base}.${options.extension}` : base;
+}
+
 /**
  * RFC 4180 CSV cell escaping.
  */
@@ -138,6 +193,7 @@ function escapeHtml(value: string): string {
 
 export interface PrintLedgerOptions extends BuildLedgerExportOptions {
   title?: string;
+  documentTitle?: string;
   subtitle?: string;
   startDate?: Date;
   endDate?: Date;
@@ -151,6 +207,7 @@ export function buildLedgerPrintHtml(
   options: PrintLedgerOptions = {},
 ): string {
   const title = options.title ?? "Ledger Statement";
+  const documentTitle = options.documentTitle ?? title;
   const generatedAt = dayjs().format("DD-MMM-YYYY, h:mm A");
 
   const filterParts: string[] = [];
@@ -206,7 +263,7 @@ export function buildLedgerPrintHtml(
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <title>${escapeHtml(title)}</title>
+  <title>${escapeHtml(documentTitle)}</title>
   <style>
     * { box-sizing: border-box; }
     body {
@@ -214,37 +271,39 @@ export function buildLedgerPrintHtml(
       color: #111827;
       margin: 0;
       padding: 24px;
-      font-size: 12px;
-      line-height: 1.45;
+      font-size: 15px;
+      line-height: 1.5;
     }
     header {
       display: flex;
       justify-content: space-between;
       align-items: flex-start;
+      gap: 16px;
       border-bottom: 2px solid #111827;
-      padding-bottom: 12px;
-      margin-bottom: 16px;
+      padding-bottom: 14px;
+      margin-bottom: 20px;
     }
-    h1 { margin: 0 0 4px 0; font-size: 20px; }
-    .meta { color: #4b5563; font-size: 11px; }
+    h1 { margin: 0 0 6px 0; font-size: 26px; line-height: 1.2; }
+    .meta { color: #4b5563; font-size: 13.5px; }
     .summary {
       display: flex;
-      gap: 24px;
-      margin-bottom: 16px;
-      padding: 10px 14px;
+      gap: 32px;
+      margin-bottom: 20px;
+      padding: 14px 18px;
       background: #f9fafb;
       border: 1px solid #e5e7eb;
       border-radius: 6px;
     }
     .summary-item label {
       display: block;
-      font-size: 10px;
+      font-size: 12px;
+      margin-bottom: 2px;
       text-transform: uppercase;
       letter-spacing: 0.04em;
       color: #6b7280;
     }
     .summary-item strong {
-      font-size: 14px;
+      font-size: 19px;
       font-variant-numeric: tabular-nums;
     }
     table {
@@ -252,14 +311,15 @@ export function buildLedgerPrintHtml(
       border-collapse: collapse;
     }
     th, td {
-      padding: 8px 10px;
+      padding: 10px 12px;
       border-bottom: 1px solid #e5e7eb;
       text-align: left;
       vertical-align: top;
+      font-size: 15px;
     }
     th {
       background: #f3f4f6;
-      font-size: 11px;
+      font-size: 13px;
       text-transform: uppercase;
       letter-spacing: 0.03em;
       color: #374151;
@@ -268,10 +328,16 @@ export function buildLedgerPrintHtml(
     .nowrap { white-space: nowrap; }
     .debit { color: #b91c1c; }
     .credit { color: #047857; }
-    .note { color: #6b7280; font-size: 11px; margin-top: 2px; }
+    .note { color: #6b7280; font-size: 13px; margin-top: 3px; }
     @media print {
-      body { padding: 0; }
-      @page { margin: 14mm; }
+      body {
+        padding: 0;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      @page { margin: 12mm; }
+      thead { display: table-header-group; }
+      tr { break-inside: avoid; page-break-inside: avoid; }
     }
   </style>
 </head>
@@ -320,8 +386,12 @@ export function buildLedgerPrintHtml(
 /**
  * Print an HTML document using a hidden iframe so popup blockers don't interfere
  * and the app shell's layout constraints don't clip the table.
+ *
+ * When `documentTitle` is provided, temporarily sets the host `document.title`
+ * so browsers (Chrome/Edge/Safari) use it as the default "Save as PDF" filename,
+ * then restores the original title once printing completes.
  */
-export function printHtmlDocument(html: string): void {
+export function printHtmlDocument(html: string, documentTitle?: string): void {
   const iframe = document.createElement("iframe");
   iframe.style.position = "fixed";
   iframe.style.right = "0";
@@ -332,7 +402,20 @@ export function printHtmlDocument(html: string): void {
   iframe.setAttribute("aria-hidden", "true");
   document.body.appendChild(iframe);
 
+  const previousTitle = document.title;
+  let cleanedUp = false;
+  let fallbackTimer: ReturnType<typeof setTimeout> | undefined;
+
   const cleanup = () => {
+    if (cleanedUp) return;
+    cleanedUp = true;
+    if (fallbackTimer !== undefined) {
+      clearTimeout(fallbackTimer);
+    }
+    window.removeEventListener("afterprint", cleanup);
+    if (documentTitle) {
+      document.title = previousTitle;
+    }
     if (iframe.parentNode) {
       iframe.parentNode.removeChild(iframe);
     }
@@ -350,10 +433,15 @@ export function printHtmlDocument(html: string): void {
 
   const win = iframe.contentWindow;
   win.onafterprint = cleanup;
+  window.addEventListener("afterprint", cleanup, { once: true });
+
   setTimeout(() => {
+    if (documentTitle) {
+      document.title = documentTitle;
+    }
     win.focus();
     win.print();
     // Fallback cleanup in case onafterprint doesn't fire
-    setTimeout(cleanup, 60_000);
+    fallbackTimer = setTimeout(cleanup, 60_000);
   }, 150);
 }

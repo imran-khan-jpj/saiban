@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildLedgerCsv,
+  buildLedgerFileName,
   buildLedgerPrintHtml,
   escapeCsvCell,
   type ExportableLedgerEntry,
@@ -64,6 +65,68 @@ describe("buildLedgerCsv", () => {
   });
 });
 
+describe("buildLedgerFileName", () => {
+  it("matches the Saiban invoice filename convention with title-cased customer name", () => {
+    const now = new Date(2026, 11, 9);
+    expect(
+      buildLedgerFileName({
+        customerName: "ashraf centre dr rahmatullah",
+        extension: "csv",
+        now,
+      }),
+    ).toBe("Saiban Ledger 2026-12-09 - Ashraf Centre Dr Rahmatullah.csv");
+
+    expect(
+      buildLedgerFileName({
+        customerName: "  ali   khan  ",
+        now,
+      }),
+    ).toBe("Saiban Ledger 2026-12-09 - Ali Khan");
+  });
+
+  it("includes date range when startDate and/or endDate are provided", () => {
+    const startDate = new Date(2026, 10, 1);
+    const endDate = new Date(2026, 11, 9);
+
+    expect(
+      buildLedgerFileName({
+        customerName: "Ali Khan",
+        startDate,
+        endDate,
+        extension: "csv",
+      }),
+    ).toBe("Saiban Ledger 2026-11-01 to 2026-12-09 - Ali Khan.csv");
+
+    expect(
+      buildLedgerFileName({
+        customerName: "Ali Khan",
+        startDate,
+      }),
+    ).toBe("Saiban Ledger From 2026-11-01 - Ali Khan");
+
+    expect(
+      buildLedgerFileName({
+        customerName: "Ali Khan",
+        endDate,
+      }),
+    ).toBe("Saiban Ledger Until 2026-12-09 - Ali Khan");
+  });
+
+  it("strips invalid filesystem characters and falls back to Customer", () => {
+    const now = new Date(2026, 11, 9);
+    expect(
+      buildLedgerFileName({
+        customerName: 'A/B:C*?"<>| Store',
+        now,
+      }),
+    ).toBe("Saiban Ledger 2026-12-09 - Abc Store");
+
+    expect(buildLedgerFileName({ customerName: "   ", now })).toBe(
+      "Saiban Ledger 2026-12-09 - Customer",
+    );
+  });
+});
+
 describe("buildLedgerPrintHtml", () => {
   it("includes title, summary totals, and escaped entry content", () => {
     const html = buildLedgerPrintHtml(sampleEntries, {
@@ -75,5 +138,16 @@ describe("buildLedgerPrintHtml", () => {
     expect(html).toContain("Order &quot;urgent&quot;, delivery");
     expect(html).toContain("Total Debits");
     expect(html).toContain("Total Credits");
+  });
+
+  it("supports a distinct documentTitle for PDF save filenames and uses enlarged typography", () => {
+    const html = buildLedgerPrintHtml(sampleEntries, {
+      title: "Ali Khan — Ledger Statement",
+      documentTitle: "Saiban Ledger 2026-12-09 - Ali Khan",
+    });
+    expect(html).toContain("<title>Saiban Ledger 2026-12-09 - Ali Khan</title>");
+    expect(html).toContain("<h1>Ali Khan — Ledger Statement</h1>");
+    expect(html).toContain("font-size: 15px;");
+    expect(html).toContain("font-size: 26px;");
   });
 });

@@ -53,6 +53,7 @@ import {
 import { useOrderInvoiceLookup } from "@/app/api/orders/use-order-invoice-lookup";
 import {
   buildLedgerCsv,
+  buildLedgerFileName,
   buildLedgerPrintHtml,
   printHtmlDocument,
   triggerCsvDownload,
@@ -312,11 +313,13 @@ export function CustomerLedgerRecords({
         fallbackCustomerName: fullName,
         invoiceByOrderId,
       });
-      const slug = (fullName || customerId)
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, "-")
-        .replace(/^-|-$/g, "");
-      triggerCsvDownload(csv, `ledger-${slug}-${dayjs().format("YYYY-MM-DD")}.csv`);
+      const csvFileName = buildLedgerFileName({
+        customerName: fullName,
+        startDate,
+        endDate,
+        extension: "csv",
+      });
+      triggerCsvDownload(csv, csvFileName);
       toast.success(
         `Exported ${allEntries.length} ledger ${allEntries.length === 1 ? "record" : "records"}`,
       );
@@ -340,15 +343,21 @@ export function CustomerLedgerRecords({
         toast.info("No ledger records to print");
         return;
       }
+      const printDocumentTitle = buildLedgerFileName({
+        customerName: fullName,
+        startDate,
+        endDate,
+      });
       const html = buildLedgerPrintHtml(allEntries, {
         title: fullName ? `${fullName} — Ledger Statement` : "Customer Ledger Statement",
+        documentTitle: printDocumentTitle,
         subtitle: customer?.phoneNumber || customer?.email || undefined,
         fallbackCustomerName: fullName,
         startDate,
         endDate,
         invoiceByOrderId,
       });
-      printHtmlDocument(html);
+      printHtmlDocument(html, printDocumentTitle);
     } catch (err) {
       toast.error(
         `Failed to prepare printable ledger: ${err instanceof Error ? err.message : "Unknown error"}`,

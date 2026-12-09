@@ -19,14 +19,11 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Spinner } from "@/components/ui/spinner";
 import {
   IconArrowDownRight,
   IconArrowUpRight,
   IconCash,
-  IconDownload,
   IconPlus,
-  IconPrinter,
   IconReceipt,
   IconScale,
   IconShoppingCart,
@@ -35,7 +32,6 @@ import { toast } from "sonner";
 
 import { DataTable, SortableHeader } from "@/components/data-table";
 import {
-  fetchAllLedgerEntries,
   useGetAllLedgerEntries,
   useGetAllLedgerEntriesCorpus,
   type LedgerEntry,
@@ -51,12 +47,6 @@ import {
   type PaymentFormOutput,
 } from "@/components/admin/customers/payment-form";
 import { useOrderInvoiceLookup } from "@/app/api/orders/use-order-invoice-lookup";
-import {
-  buildLedgerCsv,
-  buildLedgerPrintHtml,
-  printHtmlDocument,
-  triggerCsvDownload,
-} from "@/lib/ledger-export";
 import {
   normalizeOrderNote,
   resolveLedgerOrderReference,
@@ -98,8 +88,6 @@ export function Ledgers() {
   const [endDate, setEndDate] = React.useState<Date | undefined>();
   const [sorting, setSorting] = React.useState<SortingState>([]);
   const [isPaymentDialogOpen, setIsPaymentDialogOpen] = React.useState(false);
-  const [isExporting, setIsExporting] = React.useState(false);
-  const [isPrinting, setIsPrinting] = React.useState(false);
   const [pagination, setPagination] = React.useState({
     pageIndex: 0,
     pageSize: 10,
@@ -194,63 +182,6 @@ export function Ledgers() {
         },
       },
     );
-  };
-
-  const handleExportCsv = async () => {
-    try {
-      setIsExporting(true);
-      const rawEntries = await fetchAllLedgerEntries({
-        customerId: customerId || undefined,
-        startDate: startDateParam,
-        endDate: endDateParam,
-      });
-      const allEntries = applyFilterAndSort(rawEntries);
-      if (allEntries.length === 0) {
-        toast.info("No ledger entries to export");
-        return;
-      }
-      const csv = buildLedgerCsv(allEntries, { invoiceByOrderId });
-      const dateStamp = dayjs().format("YYYY-MM-DD");
-      triggerCsvDownload(csv, `ledger-${dateStamp}.csv`);
-      toast.success(
-        `Exported ${allEntries.length} ledger ${allEntries.length === 1 ? "entry" : "entries"}`,
-      );
-    } catch (err) {
-      toast.error(
-        `Failed to export ledger: ${err instanceof Error ? err.message : "Unknown error"}`,
-      );
-    } finally {
-      setIsExporting(false);
-    }
-  };
-
-  const handlePrintLedger = async () => {
-    try {
-      setIsPrinting(true);
-      const rawEntries = await fetchAllLedgerEntries({
-        customerId: customerId || undefined,
-        startDate: startDateParam,
-        endDate: endDateParam,
-      });
-      const allEntries = applyFilterAndSort(rawEntries);
-      if (allEntries.length === 0) {
-        toast.info("No ledger entries to print");
-        return;
-      }
-      const html = buildLedgerPrintHtml(allEntries, {
-        title: "Ledger Statement",
-        startDate,
-        endDate,
-        invoiceByOrderId,
-      });
-      printHtmlDocument(html);
-    } catch (err) {
-      toast.error(
-        `Failed to prepare printable ledger: ${err instanceof Error ? err.message : "Unknown error"}`,
-      );
-    } finally {
-      setIsPrinting(false);
-    }
   };
 
   const allMappedEntries = React.useMemo(
@@ -485,32 +416,6 @@ export function Ledgers() {
         </div>
 
         <div className="flex shrink-0 flex-wrap items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleExportCsv}
-            disabled={isExporting || isLoading || totalCount === 0}
-          >
-            {isExporting ? (
-              <Spinner className="mr-1.5 h-4 w-4" />
-            ) : (
-              <IconDownload className="mr-1.5 h-4 w-4" />
-            )}
-            {isExporting ? "Exporting…" : "Export CSV"}
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handlePrintLedger}
-            disabled={isPrinting || isLoading || totalCount === 0}
-          >
-            {isPrinting ? (
-              <Spinner className="mr-1.5 h-4 w-4" />
-            ) : (
-              <IconPrinter className="mr-1.5 h-4 w-4" />
-            )}
-            {isPrinting ? "Preparing…" : "Print Ledger"}
-          </Button>
           <Button size="sm" onClick={() => setIsPaymentDialogOpen(true)}>
             <IconPlus className="mr-1.5 h-4 w-4" />
             Record payment
