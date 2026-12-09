@@ -19,12 +19,19 @@ import {
   type CustomerOrder,
 } from "@/app/api/customers/use-get-customer-orders";
 import { useGetCustomerTransactions } from "@/app/api/customers/use-get-customer-transactions";
+import { fetchAllCustomerLedgerEntries } from "@/app/api/ledgers/use-get-customer-entries";
 import { useUpdateCustomer } from "@/app/api/customers/use-update";
 import { useRecordPayment } from "@/app/api/customers/use-record-payment";
 import { useBalanceAdjustment } from "@/app/api/customers/use-balance-adjustment";
 import { useConfirmOrder } from "@/app/api/orders/use-confirm";
 import { useCancelOrder } from "@/app/api/orders/use-cancel";
 import { formatOrderIdentifier } from "@/lib/order-identifier";
+import {
+  buildLedgerFileName,
+  buildLedgerPrintHtml,
+  printHtmlDocument,
+} from "@/lib/ledger-export";
+import { formatLocation } from "@/lib/utils";
 import {
   OrderStatusActionDialog,
   type OrderStatusActionTarget,
@@ -54,6 +61,7 @@ export function CustomerDetail({ customerId }: CustomerDetailProps) {
   const [isPaymentDialogOpen, setIsPaymentDialogOpen] = React.useState(false);
   const [isBalanceAdjustmentDialogOpen, setIsBalanceAdjustmentDialogOpen] =
     React.useState(false);
+  const [isPrintingLedger, setIsPrintingLedger] = React.useState(false);
   const [statusActionTarget, setStatusActionTarget] =
     React.useState<OrderStatusActionTarget | null>(null);
   const ordersPerPage = 10;
@@ -207,6 +215,48 @@ export function CustomerDetail({ customerId }: CustomerDetailProps) {
     );
   };
 
+  const handlePrintLedger = async () => {
+    if (!customer) return;
+    try {
+      setIsPrintingLedger(true);
+      const allEntries = await fetchAllCustomerLedgerEntries(customerId);
+      if (allEntries.length === 0) {
+        toast.info("No ledger records to print");
+        return;
+      }
+      const fullName = `${customer.firstName} ${customer.lastName ?? ""}`.trim();
+      const address = formatLocation({
+        streetAddress: customer.streetAddress,
+        city: customer.city,
+        state: customer.state,
+      });
+      const printDocumentTitle = buildLedgerFileName({
+        customerName: fullName,
+      });
+      const subtitleParts = [
+        customer.phoneNumber,
+        customer.email,
+        address,
+      ].filter(Boolean);
+      const html = buildLedgerPrintHtml(allEntries, {
+        title: fullName || "Customer Ledger Statement",
+        documentTitle: printDocumentTitle,
+        subtitle: subtitleParts.length > 0 ? subtitleParts.join(" · ") : undefined,
+        fallbackCustomerName: fullName,
+        invoiceByOrderId: knownInvoices,
+        currentBalance: customer.balance,
+        hideCustomerColumn: true,
+      });
+      printHtmlDocument(html, printDocumentTitle);
+    } catch (err) {
+      toast.error(
+        `Failed to prepare printable ledger: ${err instanceof Error ? err.message : "Unknown error"}`,
+      );
+    } finally {
+      setIsPrintingLedger(false);
+    }
+  };
+
   if (isLoadingCustomer) {
     return (
       <div className="flex items-center justify-center py-20">
@@ -241,6 +291,11 @@ export function CustomerDetail({ customerId }: CustomerDetailProps) {
         onEdit={() => setIsEditDialogOpen(true)}
         onAdjustBalance={() => setIsBalanceAdjustmentDialogOpen(true)}
         onRecordPayment={() => setIsPaymentDialogOpen(true)}
+        onPrintLedger={handlePrintLedger}
+        isPrintingLedger={isPrintingLedger}
+        canPrintLedger={
+          !isLoadingTransactions && (transactionsData?.pagination.total ?? 0) > 0
+        }
       />
 
       <CustomerBalanceCards

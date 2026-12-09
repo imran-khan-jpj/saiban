@@ -7,10 +7,12 @@ import {
   IconMapPin,
   IconPencil,
   IconPhone,
+  IconPrinter,
   IconScale,
   IconUser,
 } from "@tabler/icons-react";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import { AdminDetailBreadcrumb } from "@/components/admin/shared/detail-breadcrumb";
 import { resolveCustomerDetailNav } from "@/lib/admin-navigation";
 import { mapCustomerToBusinessFields } from "@/lib/customer-utils";
@@ -28,6 +30,9 @@ interface CustomerProfileHeaderProps {
   onEdit: () => void;
   onAdjustBalance: () => void;
   onRecordPayment: () => void;
+  onPrintLedger?: () => void;
+  isPrintingLedger?: boolean;
+  canPrintLedger?: boolean;
 }
 
 export function CustomerProfileHeader({
@@ -41,6 +46,9 @@ export function CustomerProfileHeader({
   onEdit,
   onAdjustBalance,
   onRecordPayment,
+  onPrintLedger,
+  isPrintingLedger = false,
+  canPrintLedger = true,
 }: CustomerProfileHeaderProps) {
   const searchParams = useSearchParams();
   const mapped = mapCustomerToBusinessFields({ firstName, lastName, city });
@@ -111,6 +119,21 @@ export function CustomerProfileHeader({
         </div>
 
         <div className="flex shrink-0 flex-wrap items-center gap-2">
+          {onPrintLedger && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={onPrintLedger}
+              disabled={isPrintingLedger || !canPrintLedger}
+            >
+              {isPrintingLedger ? (
+                <Spinner className="h-4 w-4 mr-1.5" />
+              ) : (
+                <IconPrinter className="h-4 w-4 mr-1.5" />
+              )}
+              {isPrintingLedger ? "Preparing…" : "Print Ledger"}
+            </Button>
+          )}
           <Button variant="outline" size="sm" onClick={onEdit}>
             <IconPencil className="h-4 w-4 mr-1.5" />
             Edit
