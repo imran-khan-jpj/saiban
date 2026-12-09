@@ -6,6 +6,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 
 import { Button } from "@/components/ui/button";
+import { DialogBody, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
@@ -18,13 +19,24 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import { mapCustomerToBusinessFields } from "@/lib/customer-utils";
 import type { Customer } from "@/app/api/customers/use-get-all";
 
 const customerFormSchema = z.object({
-  firstName: z.string().min(2, "First name must be at least 2 characters"),
-  lastName: z
+  businessName: z
     .string()
-    .min(2, "Last name must be at least 2 characters")
+    .trim()
+    .min(2, "Business / clinic name must be at least 2 characters"),
+  contactPerson: z
+    .string()
+    .trim()
+    .min(2, "Contact person must be at least 2 characters")
+    .optional()
+    .or(z.literal("")),
+  city: z
+    .string()
+    .trim()
+    .min(2, "City must be at least 2 characters")
     .optional()
     .or(z.literal("")),
   email: z.string().email("Invalid email address").optional().or(z.literal("")),
@@ -36,11 +48,6 @@ const customerFormSchema = z.object({
   streetAddress: z
     .string()
     .min(5, "Address must be at least 5 characters")
-    .optional()
-    .or(z.literal("")),
-  city: z
-    .string()
-    .min(2, "City must be at least 2 characters")
     .optional()
     .or(z.literal("")),
   state: z
@@ -152,6 +159,11 @@ export function CustomerForm({
   onCancel,
   isSubmitting = false,
 }: CustomerFormProps) {
+  const mappedExisting = React.useMemo(
+    () => (customer ? mapCustomerToBusinessFields(customer) : null),
+    [customer],
+  );
+
   const {
     register,
     handleSubmit,
@@ -160,41 +172,58 @@ export function CustomerForm({
     control,
   } = useForm<CustomerFormValues>({
     resolver: zodResolver(customerFormSchema),
-    defaultValues: customer
-      ? {
-          firstName: customer.firstName,
-          lastName: customer.lastName,
-          email: customer.email,
-          phoneNumber: customer.phoneNumber,
-          streetAddress: customer.streetAddress,
-          city: customer.city,
-          state: customer.state,
-          note: customer.note ?? "",
-        }
-      : {
-          firstName: "",
-          lastName: "",
-          email: "",
-          phoneNumber: "",
-          streetAddress: "",
-          city: "",
-          state: "",
-          note: "",
-          balanceAdjustment: {
-            amount: 0,
-            direction: "customer_owes",
+    defaultValues:
+      customer && mappedExisting
+        ? {
+            businessName: mappedExisting.businessName,
+            contactPerson: mappedExisting.contactPerson,
+            city: mappedExisting.city,
+            email: customer.email ?? "",
+            phoneNumber: customer.phoneNumber ?? "",
+            streetAddress: customer.streetAddress ?? "",
+            state: customer.state ?? "",
+            note: customer.note ?? "",
+          }
+        : {
+            businessName: "",
+            contactPerson: "",
+            city: "",
+            email: "",
+            phoneNumber: "",
+            streetAddress: "",
+            state: "",
+            note: "",
+            balanceAdjustment: {
+              amount: 0,
+              direction: "customer_owes",
+            },
           },
-        },
   });
 
   const handleFormSubmit = (data: CustomerFormValues) => {
-    const formData: CustomerFormPayload = { firstName: data.firstName };
-    if (data.lastName?.trim()) formData.lastName = data.lastName;
-    if (data.email?.trim()) formData.email = data.email;
-    if (data.phoneNumber?.trim()) formData.phoneNumber = data.phoneNumber;
-    if (data.streetAddress?.trim()) formData.streetAddress = data.streetAddress;
-    if (data.city?.trim()) formData.city = data.city;
-    if (data.state?.trim()) formData.state = data.state;
+    const formData: CustomerFormPayload = {
+      firstName: data.businessName.trim(),
+    };
+    const trimmedContact = (data.contactPerson ?? "").trim();
+    if (trimmedContact) {
+      formData.lastName = trimmedContact;
+    } else if (customer && customer.lastName?.trim()) {
+      formData.lastName = "";
+    }
+
+    const trimmedCity = (data.city ?? "").trim();
+    if (trimmedCity) {
+      formData.city = trimmedCity;
+    } else if (customer && customer.city?.trim()) {
+      formData.city = "";
+    }
+
+    if (data.email?.trim()) formData.email = data.email.trim();
+    if (data.phoneNumber?.trim()) formData.phoneNumber = data.phoneNumber.trim();
+    if (data.streetAddress?.trim()) {
+      formData.streetAddress = data.streetAddress.trim();
+    }
+    if (data.state?.trim()) formData.state = data.state.trim();
     // Always send note (trimmed) so it can be set on create and cleared on edit.
     formData.note = (data.note ?? "").trim();
     if (
@@ -212,125 +241,126 @@ export function CustomerForm({
   return (
     <form
       onSubmit={handleSubmit(handleFormSubmit)}
-      className="space-y-6"
+      className="flex min-h-0 flex-1 flex-col overflow-hidden"
       autoComplete="on"
     >
-      {/* Identity */}
-      <Section
-        title="Identity"
-        description="Who this customer is. First name is required, the rest is optional."
-      >
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field
-            id="firstName"
-            label="First name"
-            required
-            error={errors.firstName?.message}
-          >
-            <Input
-              id="firstName"
-              placeholder="Ahmed"
-              autoComplete="given-name"
-              error={!!errors.firstName}
-              {...register("firstName")}
-            />
-          </Field>
-          <Field
-            id="lastName"
-            label="Last name"
-            error={errors.lastName?.message}
-          >
-            <Input
-              id="lastName"
-              placeholder="Khan"
-              autoComplete="family-name"
-              error={!!errors.lastName}
-              {...register("lastName")}
-            />
-          </Field>
-        </div>
-      </Section>
-
-      <div className="border-t" />
-
-      {/* Contact */}
-      <Section
-        title="Contact"
-        description="How to reach this customer. All fields are optional."
-      >
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field id="email" label="Email" error={errors.email?.message}>
-            <Input
-              id="email"
-              type="email"
-              placeholder="ahmed.khan@example.com"
-              autoComplete="email"
-              error={!!errors.email}
-              {...register("email")}
-            />
-          </Field>
-          <Field
-            id="phoneNumber"
-            label="Phone number"
-            error={errors.phoneNumber?.message}
-          >
-            <Input
-              id="phoneNumber"
-              placeholder="+92-300-9876543"
-              autoComplete="tel"
-              error={!!errors.phoneNumber}
-              {...register("phoneNumber")}
-            />
-          </Field>
-        </div>
-      </Section>
-
-      <div className="border-t" />
-
-      {/* Address */}
-      <Section
-        title="Address"
-        description="Where to ship orders or deliver invoices."
-      >
-        <Field
-          id="streetAddress"
-          label="Street address"
-          error={errors.streetAddress?.message}
+      <DialogBody className="space-y-6">
+        {/* Identity */}
+        <Section
+          title="Business & identity"
+          description="Clinic or store name is required. Contact person and city are optional."
         >
-          <Input
-            id="streetAddress"
-            placeholder="House 123, Street 5, Block A"
-            autoComplete="street-address"
-            error={!!errors.streetAddress}
-            {...register("streetAddress")}
-          />
-        </Field>
-
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field id="city" label="City" error={errors.city?.message}>
-            <Input
-              id="city"
-              placeholder="Sialkot"
-              autoComplete="address-level2"
-              error={!!errors.city}
-              {...register("city")}
-            />
-          </Field>
           <Field
-            id="state"
-            label="State / province"
-            error={errors.state?.message}
+            id="businessName"
+            label="Business / Clinic Name"
+            required
+            error={errors.businessName?.message}
           >
             <Input
-              id="state"
-              placeholder="Punjab"
-              autoComplete="address-level1"
-              error={!!errors.state}
-              {...register("state")}
+              id="businessName"
+              placeholder="e.g. Abbas Homeo Store"
+              autoComplete="organization"
+              error={!!errors.businessName}
+              {...register("businessName")}
             />
           </Field>
-        </div>
-      </Section>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <Field
+              id="contactPerson"
+              label="Contact Person"
+              error={errors.contactPerson?.message}
+            >
+              <Input
+                id="contactPerson"
+                placeholder="e.g. Dr. Abbas (optional)"
+                autoComplete="name"
+                error={!!errors.contactPerson}
+                {...register("contactPerson")}
+              />
+            </Field>
+            <Field id="city" label="City" error={errors.city?.message}>
+              <Input
+                id="city"
+                placeholder="e.g. Khanewal"
+                autoComplete="address-level2"
+                error={!!errors.city}
+                {...register("city")}
+              />
+            </Field>
+          </div>
+        </Section>
+
+        <div className="border-t" />
+
+        {/* Contact */}
+        <Section
+          title="Contact"
+          description="How to reach this customer. All fields are optional."
+        >
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <Field id="email" label="Email" error={errors.email?.message}>
+              <Input
+                id="email"
+                type="email"
+                placeholder="purchase@clinic.com.pk"
+                autoComplete="email"
+                error={!!errors.email}
+                {...register("email")}
+              />
+            </Field>
+            <Field
+              id="phoneNumber"
+              label="Phone number"
+              error={errors.phoneNumber?.message}
+            >
+              <Input
+                id="phoneNumber"
+                placeholder="+92-300-9876543"
+                autoComplete="tel"
+                error={!!errors.phoneNumber}
+                {...register("phoneNumber")}
+              />
+            </Field>
+          </div>
+        </Section>
+
+        <div className="border-t" />
+
+        {/* Address */}
+        <Section
+          title="Address"
+          description="Where to ship orders or deliver invoices."
+        >
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <Field
+              id="streetAddress"
+              label="Street address"
+              error={errors.streetAddress?.message}
+            >
+              <Input
+                id="streetAddress"
+                placeholder="Shop 12, Main Bazaar"
+                autoComplete="street-address"
+                error={!!errors.streetAddress}
+                {...register("streetAddress")}
+              />
+            </Field>
+            <Field
+              id="state"
+              label="State / province"
+              error={errors.state?.message}
+            >
+              <Input
+                id="state"
+                placeholder="Punjab"
+                autoComplete="address-level1"
+                error={!!errors.state}
+                {...register("state")}
+              />
+            </Field>
+          </div>
+        </Section>
 
       <div className="border-t" />
 
@@ -433,7 +463,9 @@ export function CustomerForm({
         </>
       )}
 
-      <div className="flex justify-end gap-2 border-t pt-4">
+      </DialogBody>
+
+      <DialogFooter>
         <Button
           type="button"
           variant="outline"
@@ -452,7 +484,7 @@ export function CustomerForm({
             <span>{customer ? "Save changes" : "Create customer"}</span>
           )}
         </Button>
-      </div>
+      </DialogFooter>
     </form>
   );
 }

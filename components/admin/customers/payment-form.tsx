@@ -6,6 +6,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 
 import { Button } from "@/components/ui/button";
+import { DialogBody, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -248,7 +249,11 @@ export function PaymentForm({
   };
 
   return (
-    <form onSubmit={handleSubmit(handleFormSubmit)} className="space-y-5">
+    <form
+      onSubmit={handleSubmit(handleFormSubmit)}
+      className="flex min-h-0 flex-1 flex-col overflow-hidden"
+    >
+      <DialogBody className="space-y-5">
       {showCustomerSelector && (
         <Field
           id="payment-customer"
@@ -453,7 +458,9 @@ export function PaymentForm({
         </div>
       )}
 
-      <div className="flex justify-end gap-2 border-t pt-4">
+      </DialogBody>
+
+      <DialogFooter>
         <Button
           type="button"
           variant="outline"
@@ -472,7 +479,7 @@ export function PaymentForm({
             "Record payment"
           )}
         </Button>
-      </div>
+      </DialogFooter>
     </form>
   );
 }

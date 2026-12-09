@@ -2,6 +2,7 @@
 
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogHeader,
@@ -50,22 +51,23 @@ export function ProductDetailsDialog({
           </DialogDescription>
         </DialogHeader>
 
-        {isLoading && (
-          <div className="flex items-center justify-center py-10">
-            <Spinner className="h-6 w-6" />
-          </div>
-        )}
+        <DialogBody>
+          {isLoading && (
+            <div className="flex items-center justify-center py-10">
+              <Spinner className="h-6 w-6" />
+            </div>
+          )}
 
-        {isError && (
-          <div className="rounded-lg border border-destructive/40 bg-destructive/5 p-4">
-            <p className="text-sm text-destructive">
-              Error loading product details. Please try again.
-            </p>
-          </div>
-        )}
+          {isError && (
+            <div className="rounded-lg border border-destructive/40 bg-destructive/5 p-4">
+              <p className="text-sm text-destructive">
+                Error loading product details. Please try again.
+              </p>
+            </div>
+          )}
 
-        {product && (
-          <div className="space-y-6">
+          {product && (
+            <div className="space-y-6">
             {/* Identity */}
             <div>
               <h3 className="text-xl font-semibold tracking-tight">
@@ -166,7 +168,11 @@ export function ProductDetailsDialog({
                     <p className="text-xs font-medium text-muted-foreground">
                       Description (Urdu)
                     </p>
-                    <p className="mt-1 text-sm leading-relaxed" dir="rtl">
+                    <p
+                      className="mt-1 text-right font-urdu text-sm leading-loose"
+                      dir="rtl"
+                      lang="ur"
+                    >
                       {product.descriptionUrdu}
                     </p>
                   </div>
@@ -214,10 +220,11 @@ export function ProductDetailsDialog({
               />
             </div>
           </div>
-        )}
+          )}
+        </DialogBody>
 
         {product && onEdit && (
-          <DialogFooter className="border-t pt-4">
+          <DialogFooter>
             <Button variant="outline" onClick={() => onOpenChange(false)}>
               Close
             </Button>

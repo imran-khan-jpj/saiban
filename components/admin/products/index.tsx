@@ -406,7 +406,7 @@ export function Products() {
       {/* Header */}
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-xs font-medium text-muted-foreground">Catalog</p>
+          <p className="text-xs font-medium text-muted-foreground">Stock</p>
           <h1 className="mt-1.5 text-3xl font-semibold tracking-tight text-foreground">
             Inventory
           </h1>
@@ -427,7 +427,15 @@ export function Products() {
               Add product
             </Button>
           </DialogTrigger>
-          <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogContent
+            className="max-w-2xl"
+            onOpenAutoFocus={(event) => {
+              if (editingProduct) {
+                event.preventDefault();
+                (event.currentTarget as HTMLElement | null)?.focus();
+              }
+            }}
+          >
             <DialogHeader>
               <DialogTitle>
                 {editingProduct ? "Edit product" : "Add new product"}
