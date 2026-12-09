@@ -58,6 +58,7 @@ export interface Order {
   createdAt: string;
   updatedAt: string;
   invoiceNumber: string;
+  invoice_number?: string;
   __v: number;
 
   invoiceBalanceSummary: {
@@ -104,15 +105,37 @@ export interface GetAllOrdersResponse {
   };
 }
 
+const SEARCH_PAGE_SIZE = 100;
+const MAX_SEARCH_PAGES = 10;
+
+async function fetchOrdersPage(
+  page: number,
+  limit: number,
+  status?: string,
+): Promise<GetAllOrdersResponse> {
+  const params = new URLSearchParams({
+    page: page.toString(),
+    limit: limit.toString(),
+  });
+  if (status) {
+    params.append("status", status);
+  }
+  return getClient<GetAllOrdersResponse>({
+    url: `/api/orders?${params.toString()}`,
+  });
+}
+
 export const useGetAllOrders = (
   page: number = 1,
   limit: number = 10,
   search?: string,
   status?: string,
   customerId?: string,
+  options?: { enabled?: boolean },
 ) => {
   return useQuery<GetAllOrdersResponse>({
     queryKey: ["orders", page, limit, search, status, customerId],
+    enabled: options?.enabled ?? true,
     queryFn: async () => {
       const params = new URLSearchParams({
         page: page.toString(),
@@ -133,5 +156,59 @@ export const useGetAllOrders = (
       return response;
     },
     placeholderData: keepPreviousData,
+  });
+};
+
+/**
+ * Fetches all order pages using a backend-safe page size (`limit=100`) so
+ * client-side search on `/admin/orders` matches both `invoiceNumber` /
+ * `invoice_number` and customer name without relying on `limit=500` (which
+ * backends with `@Max(100)` reject) or backend search-field coverage.
+ */
+export const useGetAllOrdersForSearch = (
+  status?: string,
+  enabled: boolean = false,
+) => {
+  return useQuery<GetAllOrdersResponse>({
+    queryKey: ["orders", "search-corpus", status ?? "all"],
+    enabled,
+    queryFn: async () => {
+      const firstPage = await fetchOrdersPage(1, SEARCH_PAGE_SIZE, status);
+      const totalPages = Math.min(
+        Math.max(1, firstPage.pagination?.pages ?? 1),
+        MAX_SEARCH_PAGES,
+      );
+
+      if (totalPages === 1) {
+        return firstPage;
+      }
+
+      const remainingPages = await Promise.all(
+        Array.from({ length: totalPages - 1 }, (_, index) =>
+          fetchOrdersPage(index + 2, SEARCH_PAGE_SIZE, status),
+        ),
+      );
+
+      const seenIds = new Set<string>();
+      const merged: Order[] = [];
+      for (const page of [firstPage, ...remainingPages]) {
+        for (const order of page.data ?? []) {
+          if (!seenIds.has(order._id)) {
+            seenIds.add(order._id);
+            merged.push(order);
+          }
+        }
+      }
+
+      return {
+        data: merged,
+        pagination: {
+          page: 1,
+          limit: merged.length,
+          total: firstPage.pagination?.total ?? merged.length,
+          pages: 1,
+        },
+      };
+    },
   });
 };
