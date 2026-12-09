@@ -251,7 +251,7 @@ export function Ledgers() {
                 size="sm"
               />
               <div className="min-w-0 flex-1">
-                <TooltipProvider delayDuration={300}>
+                <TooltipProvider delayDuration={150}>
                   <Tooltip>
                     <TooltipTrigger asChild>
                       <button

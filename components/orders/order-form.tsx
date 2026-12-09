@@ -737,7 +737,7 @@ export function OrderForm({
                                                   )}
                                                 >
                                                   Stock:{" "}
-                                                  {product.quantityInStock}
+                                                  {product.quantityInStock.toLocaleString()}
                                                   {product.quantityInStock === 0
                                                     ? " (Out of stock)"
                                                     : ""}

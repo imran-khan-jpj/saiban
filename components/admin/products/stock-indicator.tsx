@@ -47,8 +47,13 @@ export function StockIndicator({ quantity, threshold }: StockIndicatorProps) {
   return (
     <div className="min-w-[100px]">
       <div className="flex items-baseline gap-2">
-        <span className={cn("text-sm font-semibold tabular-nums", tone.text)}>
-          {quantity}
+        <span
+          className={cn(
+            "whitespace-nowrap text-sm font-semibold tabular-nums",
+            tone.text,
+          )}
+        >
+          {quantity.toLocaleString()}
         </span>
         <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
           <span className={cn("h-1.5 w-1.5 rounded-full", tone.dot)} />

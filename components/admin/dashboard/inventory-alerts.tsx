@@ -13,6 +13,7 @@ import { useGetAllProducts } from "@/app/api/products/use-get-all";
 import type { Product } from "@/app/api/products/use-get-all";
 import { ADMIN_ROUTES } from "@/lib/admin-routes";
 import { StatusBadge } from "@/components/common/status-badge";
+import { TruncatedTooltip } from "@/components/common/truncated-tooltip";
 import { formatProductName } from "@/lib/utils";
 
 interface InventoryRowProps {
@@ -25,21 +26,25 @@ function InventoryRow({ product, tone }: InventoryRowProps) {
   return (
     <li className="flex items-center justify-between gap-3 py-3">
       <div className="min-w-0 flex-1">
-        <p
-          className="truncate text-sm font-semibold text-foreground"
-          title={productName}
-        >
-          {productName}
-        </p>
+        <TruncatedTooltip content={productName}>
+          <p
+            tabIndex={0}
+            className="truncate text-sm font-semibold text-foreground rounded-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+            title={productName}
+          >
+            {productName}
+          </p>
+        </TruncatedTooltip>
         <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
-          {product.size} {product.packType} · Threshold {product.lowStockThreshold}
+          {product.size} {product.packType} · Threshold{" "}
+          {product.lowStockThreshold.toLocaleString()}
         </p>
       </div>
       <StatusBadge
         variant={tone === "warn" ? "warning" : "danger"}
         className="shrink-0 tabular-nums"
       >
-        {product.quantityInStock} in stock
+        {product.quantityInStock.toLocaleString()} in stock
       </StatusBadge>
     </li>
   );

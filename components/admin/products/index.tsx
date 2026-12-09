@@ -28,6 +28,7 @@ import { IconPlus } from "@tabler/icons-react";
 import { toast } from "sonner";
 
 import { DataTable, SortableHeader } from "@/components/data-table";
+import { TruncatedTooltip } from "@/components/common/truncated-tooltip";
 import {
   useGetAllProducts,
   useGetAllProductsCorpus,
@@ -243,12 +244,15 @@ export function Products() {
           }`;
           return (
             <div className="min-w-0">
-              <p
-                className="truncate text-sm font-semibold text-foreground"
-                title={productName}
-              >
-                {productName}
-              </p>
+              <TruncatedTooltip content={productName}>
+                <p
+                  tabIndex={0}
+                  className="truncate text-sm font-semibold text-foreground rounded-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                  title={productName}
+                >
+                  {productName}
+                </p>
+              </TruncatedTooltip>
               <p
                 className="mt-0.5 truncate text-xs text-muted-foreground tabular-nums"
                 title={subtitle}

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Spinner } from "@/components/ui/spinner";
 import { StatusBadge } from "@/components/common/status-badge";
+import { TruncatedTooltip } from "@/components/common/truncated-tooltip";
 import { useGetAllOrders } from "@/app/api/orders/use-get-all";
 import { ADMIN_ROUTES } from "@/lib/admin-routes";
 import { buildOrderDetailHref } from "@/lib/admin-navigation";
@@ -47,34 +48,36 @@ export function RecentOrdersCard() {
                 `${order.customerId.firstName} ${order.customerId.lastName ?? ""}`.trim();
               return (
               <li key={order._id} className="py-3">
-                <Link
-                  href={buildOrderDetailHref(order._id, { from: "dashboard" })}
-                  className="flex items-center justify-between gap-3 group"
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <p
-                        className="truncate text-sm font-semibold text-foreground group-hover:underline"
-                        title={customerName}
-                      >
-                        {customerName}
+                <TruncatedTooltip content={customerName}>
+                  <Link
+                    href={buildOrderDetailHref(order._id, { from: "dashboard" })}
+                    className="flex items-center justify-between gap-3 group rounded-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <p
+                          className="truncate text-sm font-semibold text-foreground group-hover:underline"
+                          title={customerName}
+                        >
+                          {customerName}
+                        </p>
+                        <span className="shrink-0 font-mono text-xs text-muted-foreground">
+                          {formatOrderIdentifier(order)}
+                        </span>
+                      </div>
+                      <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
+                        {order.items.length} item{order.items.length === 1 ? "" : "s"}{" "}
+                        · {formatDate(order.createdAt)}
                       </p>
-                      <span className="shrink-0 font-mono text-xs text-muted-foreground">
-                        {formatOrderIdentifier(order)}
-                      </span>
                     </div>
-                    <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
-                      {order.items.length} item{order.items.length === 1 ? "" : "s"}{" "}
-                      · {formatDate(order.createdAt)}
-                    </p>
-                  </div>
-                  <div className="flex shrink-0 flex-col items-end gap-1.5">
-                    <span className="text-sm font-semibold tabular-nums tracking-tight">
-                      {formatCurrency(order.grandTotal)}
-                    </span>
-                    <StatusBadge status={order.status} />
-                  </div>
-                </Link>
+                    <div className="flex shrink-0 flex-col items-end gap-1.5">
+                      <span className="text-sm font-semibold tabular-nums tracking-tight">
+                        {formatCurrency(order.grandTotal)}
+                      </span>
+                      <StatusBadge status={order.status} />
+                    </div>
+                  </Link>
+                </TruncatedTooltip>
               </li>
               );
             })}

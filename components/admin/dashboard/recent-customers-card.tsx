@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { Spinner } from "@/components/ui/spinner";
+import { TruncatedTooltip } from "@/components/common/truncated-tooltip";
 import { useGetAllCustomers } from "@/app/api/customers/use-get-all";
 import { ADMIN_ROUTES } from "@/lib/admin-routes";
 import { buildCustomerDetailHref } from "@/lib/admin-navigation";
@@ -45,32 +46,34 @@ export function RecentCustomersCard() {
                 `${customer.firstName} ${customer.lastName ?? ""}`.trim();
               return (
               <li key={customer._id} className="py-3">
-                <Link
-                  href={buildCustomerDetailHref(customer._id, {
-                    from: "dashboard",
-                  })}
-                  className="flex items-center justify-between gap-3 group"
-                >
-                  <div className="min-w-0 flex-1">
-                    <p
-                      className="truncate text-sm font-semibold text-foreground group-hover:underline"
-                      title={customerName}
-                    >
-                      {customerName}
-                    </p>
-                    {customer.email && (
+                <TruncatedTooltip content={customerName}>
+                  <Link
+                    href={buildCustomerDetailHref(customer._id, {
+                      from: "dashboard",
+                    })}
+                    className="flex items-center justify-between gap-3 group rounded-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                  >
+                    <div className="min-w-0 flex-1">
                       <p
-                        className="mt-0.5 truncate text-xs text-muted-foreground"
-                        title={customer.email}
+                        className="truncate text-sm font-semibold text-foreground group-hover:underline"
+                        title={customerName}
                       >
-                        {customer.email}
+                        {customerName}
                       </p>
-                    )}
-                  </div>
-                  <span className="shrink-0 text-xs font-medium tabular-nums text-muted-foreground">
-                    {formatDate(customer.createdAt)}
-                  </span>
-                </Link>
+                      {customer.email && (
+                        <p
+                          className="mt-0.5 truncate text-xs text-muted-foreground"
+                          title={customer.email}
+                        >
+                          {customer.email}
+                        </p>
+                      )}
+                    </div>
+                    <span className="shrink-0 text-xs font-medium tabular-nums text-muted-foreground">
+                      {formatDate(customer.createdAt)}
+                    </span>
+                  </Link>
+                </TruncatedTooltip>
               </li>
               );
             })}

@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { Spinner } from "@/components/ui/spinner";
+import { TruncatedTooltip } from "@/components/common/truncated-tooltip";
 import { useDashboardTopProducts } from "@/app/api/dashboard/use-dashboard-top-products";
 import { prepareTopProducts } from "@/lib/top-products";
 import {
@@ -98,15 +99,20 @@ export function TopProducts() {
               </tr>
             </thead>
             <tbody className="divide-y">
-              {rows.map((row) => (
+              {rows.map((row) => {
+                const productName = formatProductName(row.name);
+                return (
                 <tr key={row.productId} className="text-sm text-foreground">
-                  <td className="px-5 py-3">
-                    <p
-                      className="truncate font-medium text-foreground"
-                      title={formatProductName(row.name)}
-                    >
-                      {formatProductName(row.name)}
-                    </p>
+                  <td className="max-w-[260px] px-5 py-3">
+                    <TruncatedTooltip content={productName}>
+                      <p
+                        tabIndex={0}
+                        className="truncate font-medium text-foreground rounded-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                        title={productName}
+                      >
+                        {productName}
+                      </p>
+                    </TruncatedTooltip>
                   </td>
                   <td className="px-5 py-3 text-right whitespace-nowrap tabular-nums text-muted-foreground">
                     {row.unitsSold.toLocaleString()}
@@ -137,7 +143,8 @@ export function TopProducts() {
                     </>
                   )}
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>

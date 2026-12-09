@@ -42,7 +42,7 @@ export function KpiCard({
         EMPHASIS[emphasis],
       )}
     >
-      {value}
+      {typeof value === "number" ? value.toLocaleString() : value}
     </p>
   );
 
