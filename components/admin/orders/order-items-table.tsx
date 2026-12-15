@@ -1,10 +1,10 @@
 "use client";
 
 import type { Order } from "@/app/api/orders/use-get-all";
+import { resolveOrderItemProduct } from "@/lib/order-safe";
 import {
   formatCurrency,
   formatPercent,
-  formatProductName,
   getMarginPercent,
   getProfit,
   parseCurrency,
@@ -15,13 +15,16 @@ interface OrderItemsTableProps {
 }
 
 export function OrderItemsTable({ items }: OrderItemsTableProps) {
+  const safeItems = Array.isArray(items) ? items : [];
+
   const resolveLineCost = (item: Order["items"][number]): number | null => {
     if (item.lineCost != null) return parseCurrency(item.lineCost);
+    const product = resolveOrderItemProduct(item);
     const unitCost =
       item.costPrice != null
         ? parseCurrency(item.costPrice)
-        : item.productId?.purchasePrice != null
-          ? parseCurrency(item.productId.purchasePrice)
+        : product.purchasePrice != null
+          ? parseCurrency(product.purchasePrice)
           : null;
     if (unitCost == null) return null;
     return parseCurrency(unitCost * item.quantity);
@@ -30,7 +33,7 @@ export function OrderItemsTable({ items }: OrderItemsTableProps) {
   // Only render cost/profit columns once at least one line has real cost data.
   // Orders created before cost tracking have a cost of 0, which would otherwise
   // show a misleading "100% margin"; treat those as having no cost data.
-  const hasCostData = items.some((item) => {
+  const hasCostData = safeItems.some((item) => {
     const cost = resolveLineCost(item);
     return cost != null && cost > 0;
   });
@@ -41,7 +44,7 @@ export function OrderItemsTable({ items }: OrderItemsTableProps) {
         <h2 className="text-base font-semibold tracking-tight text-foreground">
           Items
           <span className="ml-2 text-xs font-normal text-muted-foreground tabular-nums">
-            {items.length} {items.length === 1 ? "product" : "products"}
+            {safeItems.length} {safeItems.length === 1 ? "product" : "products"}
           </span>
         </h2>
       </header>
@@ -66,7 +69,8 @@ export function OrderItemsTable({ items }: OrderItemsTableProps) {
             </tr>
           </thead>
           <tbody className="divide-y">
-            {items.map((item, idx) => {
+            {safeItems.map((item, idx) => {
+              const product = resolveOrderItemProduct(item);
               const resolvedCost = resolveLineCost(item);
               const lineCost =
                 resolvedCost != null && resolvedCost > 0 ? resolvedCost : null;
@@ -80,11 +84,18 @@ export function OrderItemsTable({ items }: OrderItemsTableProps) {
               return (
                 <tr key={idx} className="text-sm text-foreground">
                   <td className="px-5 py-3">
-                    <p className="font-medium text-foreground">
-                      {formatProductName(item.productId.name)}
+                    <p
+                      className={
+                        product.isDeleted
+                          ? "font-medium text-muted-foreground italic"
+                          : "font-medium text-foreground"
+                      }
+                    >
+                      {product.name}
                     </p>
                     <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
-                      {item.productId.size} {item.productId.packType}
+                      {product.packing ||
+                        (product.isDeleted ? "Removed from catalog" : "")}
                     </p>
                   </td>
                   <td className="px-5 py-3 text-right tabular-nums">

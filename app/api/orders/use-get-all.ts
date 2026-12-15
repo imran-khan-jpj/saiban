@@ -3,48 +3,93 @@ import { getClient } from "../api-callers/client";
 import { clampPageLimit } from "@/lib/table-utils";
 import type { ApiCurrencyAmount } from "@/lib/utils";
 
+export interface OrderCustomer {
+  _id: string;
+  firstName: string;
+  lastName?: string;
+  email?: string;
+  phoneNumber?: string;
+  streetAddress?: string;
+  city?: string;
+  state?: string;
+}
+
+export interface OrderProduct {
+  _id: string;
+  name: string;
+  shortDescription?: string;
+  descriptionUrdu?: string;
+  formulation?: string;
+  packType?: string;
+  batchNo?: string;
+  size?: number;
+  unitPrice?: ApiCurrencyAmount;
+  /** Cost / purchase price on the product (internal only). */
+  purchasePrice?: ApiCurrencyAmount;
+  lowStockThreshold?: number;
+  quantityInStock?: number;
+  createdAt?: string;
+  updatedAt?: string;
+  mfg?: string;
+  expiry?: string;
+  __v?: number;
+}
+
+export interface OrderLineItem {
+  productId: OrderProduct | string | null;
+  productName?: string;
+  productSize?: number | string;
+  productPackType?: string;
+  batchNo?: string;
+  mfg?: string;
+  expiry?: string;
+  quantity: number;
+  unitPrice: ApiCurrencyAmount;
+  /** Cost per unit snapshotted at order time (internal only). */
+  costPrice?: ApiCurrencyAmount;
+  discountPercentage: number;
+  lineTotal: ApiCurrencyAmount;
+  /** Cost × quantity for this line (internal only). */
+  lineCost?: ApiCurrencyAmount;
+}
+
+export interface OrderInvoiceBalanceSummary {
+  previousBalance: {
+    amount: ApiCurrencyAmount;
+    sign: string;
+    direction: "we_owe_customer" | "customer_owes_us";
+    note: string;
+  };
+  currentOrderBill: {
+    amount: ApiCurrencyAmount;
+    sign: string;
+    balanceImpact: ApiCurrencyAmount;
+    note: string;
+  };
+  netPayable: {
+    amount: ApiCurrencyAmount;
+    sign: string;
+    direction: "settled";
+    note: string;
+  };
+  calculation: {
+    previousBalance: ApiCurrencyAmount;
+    orderImpact: ApiCurrencyAmount;
+    netPayable: ApiCurrencyAmount;
+    expression: string;
+  };
+  legend: {
+    positive: string;
+    negative: string;
+    zero: string;
+  };
+  basis: "as_of_invoice_issue";
+}
+
 export interface Order {
   _id: string;
-  customerId: {
-    _id: string;
-    firstName: string;
-    lastName: string;
-    email: string;
-    phoneNumber?: string;
-    streetAddress: string;
-    city: string;
-    state: string;
-  };
-  items: Array<{
-    productId: {
-      _id: string;
-      name: string;
-      shortDescription: string;
-      descriptionUrdu: string;
-      formulation: string;
-      packType: string;
-      batchNo?: string;
-      size: number;
-      unitPrice: ApiCurrencyAmount;
-      /** Cost / purchase price on the product (internal only). */
-      purchasePrice?: ApiCurrencyAmount;
-      lowStockThreshold: number;
-      quantityInStock: number;
-      createdAt: string;
-      updatedAt: string;
-      mfg: string;
-      expiry: string;
-      __v: number;
-    };
-    quantity: number;
-    unitPrice: ApiCurrencyAmount;
-    /** Cost per unit snapshotted at order time (internal only). */
-    costPrice?: ApiCurrencyAmount;
-    discountPercentage: number;
-    lineTotal: ApiCurrencyAmount;
-    /** Cost × quantity for this line (internal only). */
-    lineCost?: ApiCurrencyAmount;
-  }>;
+  customerId: OrderCustomer | string | null;
+  items: OrderLineItem[];
   status: "pending" | "completed" | "cancelled";
   paymentMethod: string;
   discountTotal: ApiCurrencyAmount;
@@ -62,38 +107,7 @@ export interface Order {
   invoice_number?: string;
   __v: number;
 
-  invoiceBalanceSummary: {
-    previousBalance: {
-      amount: ApiCurrencyAmount;
-      sign: string;
-      direction: "we_owe_customer" | "customer_owes_us";
-      note: string;
-    };
-    currentOrderBill: {
-      amount: ApiCurrencyAmount;
-      sign: string;
-      balanceImpact: ApiCurrencyAmount;
-      note: string;
-    };
-    netPayable: {
-      amount: ApiCurrencyAmount;
-      sign: string;
-      direction: "settled";
-      note: string;
-    };
-    calculation: {
-      previousBalance: ApiCurrencyAmount;
-      orderImpact: ApiCurrencyAmount;
-      netPayable: ApiCurrencyAmount;
-      expression: string;
-    };
-    legend: {
-      positive: string;
-      negative: string;
-      zero: string;
-    };
-    basis: "as_of_invoice_issue";
-  };
+  invoiceBalanceSummary?: OrderInvoiceBalanceSummary | null;
 }
 
 export interface GetAllOrdersResponse {

@@ -3,6 +3,12 @@
 
 import type { Order } from "@/app/api/orders/use-get-all";
 import {
+  getOrderBalanceSummary,
+  getOrderItems,
+  resolveOrderCustomer,
+  resolveOrderItemProduct,
+} from "@/lib/order-safe";
+import {
   calculateOrderSummary,
   formatDiscountAmount,
   ORDER_SUMMARY_LABELS,
@@ -11,7 +17,6 @@ import {
   formatCurrency,
   formatDate,
   formatLocation,
-  formatProductName,
   parseCurrency,
 } from "@/lib/utils";
 
@@ -36,14 +41,10 @@ export function InvoicePrintSheet({
   order,
   customNote,
 }: InvoicePrintSheetProps) {
-  const totalQty = order.items.reduce((sum, item) => sum + item.quantity, 0);
+  const items = getOrderItems(order);
+  const totalQty = items.reduce((sum, item) => sum + item.quantity, 0);
   const summary = calculateOrderSummary(order);
-
-  const customer = order.customerId as Order["customerId"] & {
-    streetAddress?: string;
-    city?: string;
-    state?: string;
-  };
+  const customer = resolveOrderCustomer(order.customerId);
 
   const address = formatLocation({
     streetAddress: customer.streetAddress,
@@ -51,7 +52,7 @@ export function InvoicePrintSheet({
     state: customer.state,
   });
 
-  const balance = order.invoiceBalanceSummary;
+  const balance = getOrderBalanceSummary(order);
   const trimmedNote = customNote?.trim() ?? "";
 
   return (
@@ -149,8 +150,7 @@ export function InvoicePrintSheet({
             <div className="flex gap-2">
               <span className="w-[32%] shrink-0 text-[#64748b]">Name</span>
               <span className="w-[68%] font-bold text-[#0f172a]">
-                {`${customer.firstName ?? ""} ${customer.lastName ?? ""}`.trim() ||
-                  "-"}
+                {customer.fullName || "-"}
               </span>
             </div>
             <div className="flex gap-2">
@@ -211,33 +211,33 @@ export function InvoicePrintSheet({
           </thead>
 
           <tbody>
-            {order.items.map((item, index) => {
+            {items.map((item, index) => {
               const zebra = index % 2 === 1;
-              const packing = `${item.productId.size ?? ""} ${item.productId.packType ?? ""}`.trim();
+              const product = resolveOrderItemProduct(item);
               const rowBg = zebra ? "bg-[#f1f5f9]" : "bg-white";
 
               return (
                 <tr
-                  key={`${item.productId._id}-${index}`}
+                  key={`${product.id ?? "deleted"}-${index}`}
                   className={`invoice-print-row border-t border-[#e2e8f0] ${rowBg}`}
                 >
                   <td className="border-r border-[#e2e8f0] px-1 py-1.5 text-center align-middle text-[#334155]">
                     {index + 1}
                   </td>
                   <td className="border-r border-[#e2e8f0] px-1.5 py-1.5 text-left align-middle font-bold text-[#0f172a] [overflow-wrap:anywhere]">
-                    {formatProductName(item.productId.name)}
+                    {product.name}
                   </td>
                   <td className="border-r border-[#e2e8f0] px-1.5 py-1.5 text-left align-middle text-[#334155] [overflow-wrap:anywhere]">
-                    {item.productId.batchNo || "-"}
+                    {product.batchNo || "-"}
                   </td>
                   <td className="border-r border-[#e2e8f0] px-1.5 py-1.5 text-left align-middle text-[#334155] [overflow-wrap:anywhere]">
-                    {packing || "-"}
+                    {product.packing || "-"}
                   </td>
                   <td className="border-r border-[#e2e8f0] px-1.5 py-1.5 text-left align-middle text-[#334155]">
-                    {item.productId.mfg || "-"}
+                    {product.mfg || "-"}
                   </td>
                   <td className="border-r border-[#e2e8f0] px-1.5 py-1.5 text-left align-middle text-[#334155]">
-                    {item.productId.expiry || "-"}
+                    {product.expiry || "-"}
                   </td>
                   <td className="border-r border-[#e2e8f0] px-1 py-1.5 text-right align-middle tabular-nums text-[#334155]">
                     {item.quantity}
@@ -291,7 +291,7 @@ export function InvoicePrintSheet({
       <section className="invoice-print-bottom mt-6 flex items-start gap-4">
         <div className="w-[55%]">
           <div className="mb-2.5 inline-flex items-center rounded-[4px] border border-[#0d9488] bg-[#f0fdfa] px-2.5 py-1 text-[10.5px] font-bold text-[#0d9488]">
-            Total Items: {order.items.length} &middot; Total Qty: {totalQty}
+            Total Items: {items.length} &middot; Total Qty: {totalQty}
           </div>
 
           {trimmedNote ? (

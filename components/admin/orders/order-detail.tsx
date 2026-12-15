@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
@@ -12,11 +13,14 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
+  IconAlertTriangle,
+  IconArrowLeft,
   IconCash,
   IconCalendar,
   IconNote,
   IconPrinter,
   IconReceipt,
+  IconRefresh,
 } from "@tabler/icons-react";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
@@ -29,6 +33,7 @@ import { InvoicePrintPreviewDialog } from "@/components/orders/invoice-print-pre
 import { StatusBadge } from "@/components/common/status-badge";
 import { AdminDetailBreadcrumb } from "@/components/admin/shared/detail-breadcrumb";
 import { resolveOrderDetailNav } from "@/lib/admin-navigation";
+import { getOrderItems, resolveOrderCustomer } from "@/lib/order-safe";
 import { formatDate } from "@/lib/utils";
 import { formatOrderIdentifier } from "@/lib/order-identifier";
 import {
@@ -112,17 +117,27 @@ export function OrderDetail({ orderId }: OrderDetailProps) {
     handleDraftNoteChange(DEFAULT_INVOICE_WARRANTY_NOTE);
   };
 
-  const { data: order, isLoading, isError } = useGetOrderById(orderId);
+  const {
+    data: order,
+    isLoading,
+    isError,
+    refetch,
+  } = useGetOrderById(orderId);
   const recordPayment = useRecordPayment();
+  const resolvedCustomer = resolveOrderCustomer(order?.customerId);
+  const fallbackNav = resolveOrderDetailNav(searchParams, "Order");
 
   const handleRecordPayment = (
     data: PaymentFormOutput,
     callbacks?: { onSuccess?: () => void },
   ) => {
-    if (!order) return;
+    if (!order || !resolvedCustomer.id) {
+      toast.error("Cannot record payment: customer record is unavailable.");
+      return;
+    }
     recordPayment.mutate(
       {
-        customerId: order.customerId._id,
+        customerId: resolvedCustomer.id,
         orderId,
         amount: data.amount,
         paymentMethod: data.paymentMethod,
@@ -157,10 +172,29 @@ export function OrderDetail({ orderId }: OrderDetailProps) {
 
   if (isError || !order) {
     return (
-      <div className="mx-auto max-w-md py-20 text-center">
-        <p className="text-sm text-destructive">
-          Failed to load order details.
+      <div className="mx-auto max-w-md px-4 py-20 text-center">
+        <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-destructive/10 text-destructive">
+          <IconAlertTriangle className="h-5 w-5" />
+        </div>
+        <h2 className="text-base font-semibold text-foreground">
+          Failed to load order details
+        </h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          The invoice could not be fetched right now. Please try again or go
+          back.
         </p>
+        <div className="mt-5 flex items-center justify-center gap-2">
+          <Button type="button" variant="outline" onClick={() => refetch()}>
+            <IconRefresh className="mr-1.5 h-4 w-4" />
+            Retry
+          </Button>
+          <Button asChild>
+            <Link href={fallbackNav.backHref}>
+              <IconArrowLeft className="mr-1.5 h-4 w-4" />
+              {fallbackNav.backLabel}
+            </Link>
+          </Button>
+        </div>
       </div>
     );
   }
@@ -213,7 +247,15 @@ export function OrderDetail({ orderId }: OrderDetailProps) {
             Print Preview
           </Button>
           <GeneratePDF order={order} customNote={savedNote} buttonOnly />
-          <Button onClick={() => setIsPaymentDialogOpen(true)}>
+          <Button
+            onClick={() => setIsPaymentDialogOpen(true)}
+            disabled={!resolvedCustomer.id}
+            title={
+              resolvedCustomer.id
+                ? undefined
+                : "Customer record is missing for this order"
+            }
+          >
             <IconCash className="h-4 w-4 mr-1.5" />
             Record payment
           </Button>
@@ -251,7 +293,7 @@ export function OrderDetail({ orderId }: OrderDetailProps) {
         />
       )}
 
-      <OrderItemsTable items={order.items} />
+      <OrderItemsTable items={getOrderItems(order)} />
 
       <div className="grid gap-4 lg:grid-cols-2">
         <OrderSummaryCard order={order} />
@@ -288,13 +330,19 @@ export function OrderDetail({ orderId }: OrderDetailProps) {
               Record a payment received for order {orderNumber}.
             </DialogDescription>
           </DialogHeader>
-          <PaymentForm
-            customerId={order.customerId._id}
-            onSubmit={handleRecordPayment}
-            onCancel={() => setIsPaymentDialogOpen(false)}
-            isSubmitting={recordPayment.isPending}
-            defaultOrderId={orderId}
-          />
+          {resolvedCustomer.id ? (
+            <PaymentForm
+              customerId={resolvedCustomer.id}
+              onSubmit={handleRecordPayment}
+              onCancel={() => setIsPaymentDialogOpen(false)}
+              isSubmitting={recordPayment.isPending}
+              defaultOrderId={orderId}
+            />
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              Customer record is unavailable for this order.
+            </p>
+          )}
         </DialogContent>
       </Dialog>
     </div>

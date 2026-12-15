@@ -9,6 +9,7 @@ import {
 } from "@tabler/icons-react";
 import { CustomerAvatar } from "@/components/admin/customers/customer-avatar";
 import { buildCustomerDetailHref } from "@/lib/admin-navigation";
+import { resolveOrderCustomer } from "@/lib/order-safe";
 import { formatLocation } from "@/lib/utils";
 import type { Order } from "@/app/api/orders/use-get-all";
 
@@ -23,16 +24,19 @@ export function OrderCustomerCard({
   orderId,
   orderLabel,
 }: OrderCustomerCardProps) {
-  const fullName = `${customer.firstName} ${customer.lastName ?? ""}`.trim();
+  const resolved = resolveOrderCustomer(customer);
   const address = formatLocation({
-    streetAddress: customer.streetAddress,
-    city: customer.city,
-    state: customer.state,
+    streetAddress: resolved.streetAddress,
+    city: resolved.city,
+    state: resolved.state,
   });
-  const customerHref = buildCustomerDetailHref(
-    customer._id,
-    orderId ? { from: "order", orderId, orderLabel } : { from: "orders" },
-  );
+  const canLinkProfile = !resolved.isMissing && Boolean(resolved.id);
+  const customerHref = resolved.id
+    ? buildCustomerDetailHref(
+        resolved.id,
+        orderId ? { from: "order", orderId, orderLabel } : { from: "orders" },
+      )
+    : "";
 
   return (
     <section className="rounded-xl border bg-card">
@@ -40,45 +44,53 @@ export function OrderCustomerCard({
         <h2 className="text-base font-semibold tracking-tight text-foreground">
           Customer
         </h2>
-        <Link
-          href={customerHref}
-          className="inline-flex items-center gap-1 text-xs font-medium text-foreground/70 hover:text-foreground"
-        >
-          View profile
-          <IconArrowRight className="h-3 w-3" />
-        </Link>
+        {canLinkProfile ? (
+          <Link
+            href={customerHref}
+            className="inline-flex items-center gap-1 text-xs font-medium text-foreground/70 hover:text-foreground"
+          >
+            View profile
+            <IconArrowRight className="h-3 w-3" />
+          </Link>
+        ) : null}
       </header>
 
       <div className="flex items-start gap-3 px-5 py-3">
         <CustomerAvatar
-          firstName={customer.firstName}
-          lastName={customer.lastName}
+          firstName={resolved.firstName}
+          lastName={resolved.lastName}
           size="md"
         />
         <div className="min-w-0 flex-1">
-          <Link
-            href={customerHref}
-            className="text-sm font-medium text-foreground hover:underline underline-offset-4"
-          >
-            {fullName}
-          </Link>
+          {canLinkProfile ? (
+            <Link
+              href={customerHref}
+              className="text-sm font-medium text-foreground hover:underline underline-offset-4"
+            >
+              {resolved.fullName}
+            </Link>
+          ) : (
+            <span className="text-sm font-medium text-muted-foreground italic">
+              {resolved.fullName}
+            </span>
+          )}
           <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-            {customer.phoneNumber && (
+            {resolved.phoneNumber && (
               <a
-                href={`tel:${customer.phoneNumber}`}
+                href={`tel:${resolved.phoneNumber}`}
                 className="inline-flex items-center gap-1.5 tabular-nums hover:text-foreground transition-colors"
               >
                 <IconPhone className="h-3 w-3" />
-                {customer.phoneNumber}
+                {resolved.phoneNumber}
               </a>
             )}
-            {customer.email && (
+            {resolved.email && (
               <a
-                href={`mailto:${customer.email}`}
+                href={`mailto:${resolved.email}`}
                 className="inline-flex items-center gap-1.5 hover:text-foreground transition-colors"
               >
                 <IconMail className="h-3 w-3" />
-                {customer.email}
+                {resolved.email}
               </a>
             )}
             {address && (

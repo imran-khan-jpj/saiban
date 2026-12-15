@@ -8,6 +8,7 @@ import { useGetAllOrders } from "@/app/api/orders/use-get-all";
 import { ADMIN_ROUTES } from "@/lib/admin-routes";
 import { buildOrderDetailHref } from "@/lib/admin-navigation";
 import { formatOrderIdentifier } from "@/lib/order-identifier";
+import { getOrderItems, resolveOrderCustomer } from "@/lib/order-safe";
 import { formatDate, formatCurrency } from "@/lib/utils";
 
 export function RecentOrdersCard() {
@@ -44,8 +45,9 @@ export function RecentOrdersCard() {
         ) : (
           <ul className="divide-y">
             {orders.map((order) => {
-              const customerName =
-                `${order.customerId.firstName} ${order.customerId.lastName ?? ""}`.trim();
+              const customer = resolveOrderCustomer(order.customerId);
+              const customerName = customer.fullName;
+              const itemCount = getOrderItems(order).length;
               return (
               <li key={order._id} className="py-3">
                 <TruncatedTooltip content={customerName}>
@@ -66,7 +68,7 @@ export function RecentOrdersCard() {
                         </span>
                       </div>
                       <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
-                        {order.items.length} item{order.items.length === 1 ? "" : "s"}{" "}
+                        {itemCount} item{itemCount === 1 ? "" : "s"}{" "}
                         · {formatDate(order.createdAt)}
                       </p>
                     </div>

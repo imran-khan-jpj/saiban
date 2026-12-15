@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { IconDownload } from "@tabler/icons-react";
+import { resolveOrderCustomer } from "@/lib/order-safe";
 import { DEFAULT_INVOICE_WARRANTY_NOTE } from "./constants";
 
 const PdfDownloadButton = dynamic(
@@ -62,11 +63,10 @@ function sanitizeForFilename(text: string): string {
  * The customer is title-cased and illegal filesystem characters are stripped.
  */
 export function buildInvoiceFileName(order: Order): string {
-  const fullName = `${order.customerId.firstName ?? ""} ${
-    order.customerId.lastName ?? ""
-  }`.trim();
-  const customerName =
-    sanitizeForFilename(titleCase(fullName)) || "Customer";
+  const customer = resolveOrderCustomer(order.customerId);
+  const customerName = customer.isMissing
+    ? "Customer"
+    : sanitizeForFilename(titleCase(customer.fullName)) || "Customer";
 
   const invoiceId = order.invoiceNumber?.trim()
     ? sanitizeForFilename(order.invoiceNumber)

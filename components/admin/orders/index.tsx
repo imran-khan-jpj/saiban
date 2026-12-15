@@ -41,6 +41,7 @@ import {
 } from "@/components/admin/customers/payment-form";
 import { StatusBadge } from "@/components/common/status-badge";
 import { formatCurrency, formatDate, parseCurrency } from "@/lib/utils";
+import { getOrderItems, resolveOrderCustomer } from "@/lib/order-safe";
 import {
   formatOrderIdentifier,
   matchesOrderSearch,
@@ -168,7 +169,7 @@ export function Orders() {
       result = sortRows(result, sorting, (order, columnId) => {
         switch (columnId) {
           case "items":
-            return order.items.length;
+            return getOrderItems(order).length;
           case "grandTotal":
             return parseCurrency(order.grandTotal);
           case "createdAt":
@@ -228,12 +229,13 @@ export function Orders() {
 
   const openStatusAction = React.useCallback(
     (order: Order, action: OrderStatusActionType) => {
-      const customerName =
-        `${order.customerId.firstName} ${order.customerId.lastName ?? ""}`.trim();
+      const customer = resolveOrderCustomer(order.customerId);
       setStatusActionTarget({
         orderId: order._id,
         invoiceLabel: formatOrderIdentifier(order),
-        customerName: customerName || "Unknown customer",
+        customerName: customer.isMissing
+          ? "Unknown customer"
+          : customer.fullName,
         totalAmount: order.grandTotal,
         action,
       });
@@ -256,7 +258,11 @@ export function Orders() {
   );
 
   const handleRecordPaymentClick = React.useCallback(
-    (orderId: string, customerId: string) => {
+    (orderId: string, customerId: string | null) => {
+      if (!customerId) {
+        toast.error("Cannot record payment: customer record is unavailable.");
+        return;
+      }
       setPaymentTarget({ orderId, customerId });
     },
     [],
@@ -289,8 +295,8 @@ export function Orders() {
         size: 192,
         enableSorting: false,
         cell: ({ row }) => {
-          const c = row.original.customerId;
-          const fullName = `${c.firstName} ${c.lastName ?? ""}`.trim();
+          const c = resolveOrderCustomer(row.original.customerId);
+          const canLink = !c.isMissing && Boolean(c.id);
           return (
             <div className="flex items-center gap-3 min-w-0 overflow-hidden">
               <CustomerAvatar
@@ -299,23 +305,31 @@ export function Orders() {
                 size="sm"
               />
               <div className="min-w-0 flex-1">
-                <TooltipProvider delayDuration={150}>
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <Link
-                        href={buildCustomerDetailHref(c._id, { from: "orders" })}
-                        onClick={(e) => e.stopPropagation()}
-                        title={fullName}
-                        className="block w-full text-left truncate text-sm font-semibold text-foreground hover:underline underline-offset-4"
-                      >
-                        {fullName}
-                      </Link>
-                    </TooltipTrigger>
-                    <TooltipContent className="max-w-[320px]">
-                      {fullName}
-                    </TooltipContent>
-                  </Tooltip>
-                </TooltipProvider>
+                {canLink && c.id ? (
+                  <TooltipProvider delayDuration={150}>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <Link
+                          href={buildCustomerDetailHref(c.id, {
+                            from: "orders",
+                          })}
+                          onClick={(e) => e.stopPropagation()}
+                          title={c.fullName}
+                          className="block w-full text-left truncate text-sm font-semibold text-foreground hover:underline underline-offset-4"
+                        >
+                          {c.fullName}
+                        </Link>
+                      </TooltipTrigger>
+                      <TooltipContent className="max-w-[320px]">
+                        {c.fullName}
+                      </TooltipContent>
+                    </Tooltip>
+                  </TooltipProvider>
+                ) : (
+                  <span className="block w-full truncate text-sm font-medium text-muted-foreground italic">
+                    {c.fullName}
+                  </span>
+                )}
                 {c.email && (
                   <p
                     className="mt-0.5 truncate text-xs text-muted-foreground"
@@ -337,7 +351,7 @@ export function Orders() {
         size: 70,
         cell: ({ row }) => (
           <div className="text-center text-sm tabular-nums text-muted-foreground">
-            {row.original.items.length}
+            {getOrderItems(row.original).length}
           </div>
         ),
       },
@@ -400,7 +414,7 @@ export function Orders() {
               onRecordPayment={() =>
                 handleRecordPaymentClick(
                   row.original._id,
-                  row.original.customerId._id,
+                  resolveOrderCustomer(row.original.customerId).id,
                 )
               }
               onConfirm={() => handleConfirm(row.original)}

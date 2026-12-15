@@ -10,6 +10,12 @@ import {
 } from "@react-pdf/renderer";
 import type { Order } from "@/app/api/orders/use-get-all";
 import {
+  getOrderBalanceSummary,
+  getOrderItems,
+  resolveOrderCustomer,
+  resolveOrderItemProduct,
+} from "@/lib/order-safe";
+import {
   calculateOrderSummary,
   formatDiscountAmount,
   ORDER_SUMMARY_LABELS,
@@ -18,7 +24,6 @@ import {
   formatDate,
   formatCurrency,
   formatLocation,
-  formatProductName,
   parseCurrency,
 } from "@/lib/utils";
 import { pdfV2Styles as s } from "./styles";
@@ -81,14 +86,10 @@ export function OrderPDFV2({
   parentCompanyLogo,
   companyLogo,
 }: OrderPDFV2Props) {
-  const totalQty = order.items.reduce((sum, item) => sum + item.quantity, 0);
+  const items = getOrderItems(order);
+  const totalQty = items.reduce((sum, item) => sum + item.quantity, 0);
   const summary = calculateOrderSummary(order);
-
-  const customer = order.customerId as Order["customerId"] & {
-    streetAddress?: string;
-    city?: string;
-    state?: string;
-  };
+  const customer = resolveOrderCustomer(order.customerId);
 
   const address = formatLocation({
     streetAddress: customer.streetAddress,
@@ -96,7 +97,7 @@ export function OrderPDFV2({
     state: customer.state,
   });
 
-  const balance = order.invoiceBalanceSummary;
+  const balance = getOrderBalanceSummary(order);
 
   return (
     <Document
@@ -168,9 +169,7 @@ export function OrderPDFV2({
             <View style={s.metaCardBody}>
               <View style={s.metaLine}>
                 <Text style={s.metaLabel}>Name</Text>
-                <Text style={s.metaValue}>
-                  {`${customer.firstName ?? ""} ${customer.lastName ?? ""}`.trim() || "-"}
-                </Text>
+                <Text style={s.metaValue}>{customer.fullName || "-"}</Text>
               </View>
               <View style={s.metaLine}>
                 <Text style={s.metaLabel}>Phone</Text>
@@ -201,28 +200,28 @@ export function OrderPDFV2({
             <Text style={[s.thLast, s.colNetValue, { textAlign: "right" }]}>Net Value</Text>
           </View>
 
-          {order.items.map((item, index) => {
+          {items.map((item, index) => {
             const zebra = index % 2 === 1;
-            const packing = `${item.productId.size ?? ""} ${item.productId.packType ?? ""}`.trim();
+            const product = resolveOrderItemProduct(item);
             return (
               <View key={index} style={[s.row, zebra ? s.rowZebra : {}]} wrap={false}>
                 <Cell column={s.colSrNo} align="center" zebra={zebra}>
                   {index + 1}
                 </Cell>
                 <Cell column={s.colItem} strong zebra={zebra}>
-                  {formatProductName(item.productId.name)}
+                  {product.name}
                 </Cell>
                 <Cell column={s.colBatchNo} zebra={zebra}>
-                  {item.productId.batchNo || "-"}
+                  {product.batchNo || "-"}
                 </Cell>
                 <Cell column={s.colPacking} zebra={zebra}>
-                  {packing || "-"}
+                  {product.packing || "-"}
                 </Cell>
                 <Cell column={s.colMfgDate} zebra={zebra}>
-                  {item.productId.mfg || "-"}
+                  {product.mfg || "-"}
                 </Cell>
                 <Cell column={s.colExpDate} zebra={zebra}>
-                  {item.productId.expiry || "-"}
+                  {product.expiry || "-"}
                 </Cell>
                 <Cell column={s.colQty} align="right" zebra={zebra}>
                   {item.quantity}
@@ -274,7 +273,7 @@ export function OrderPDFV2({
           <View style={s.leftColumn}>
             <View style={s.itemCountPill}>
               <Text style={s.itemCountText}>
-                Total Items: {order.items.length}  ·  Total Qty: {totalQty}
+                Total Items: {items.length}  ·  Total Qty: {totalQty}
               </Text>
             </View>
 

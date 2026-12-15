@@ -1,6 +1,7 @@
 "use client";
 
 import type { Order } from "@/app/api/orders/use-get-all";
+import { getOrderItems, resolveOrderItemProduct } from "@/lib/order-safe";
 import {
   calculateOrderSummary,
   formatDiscountAmount,
@@ -22,12 +23,13 @@ function resolveOrderCost(order: Order): number | null {
   if (order.costTotal != null) return parseCurrency(order.costTotal);
   let total = 0;
   let found = false;
-  for (const item of order.items) {
+  for (const item of getOrderItems(order)) {
+    const product = resolveOrderItemProduct(item);
     const unitCost =
       item.costPrice != null
         ? parseCurrency(item.costPrice)
-        : item.productId?.purchasePrice != null
-          ? parseCurrency(item.productId.purchasePrice)
+        : product.purchasePrice != null
+          ? parseCurrency(product.purchasePrice)
           : null;
     if (item.lineCost != null) {
       total += parseCurrency(item.lineCost);
