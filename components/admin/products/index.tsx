@@ -39,6 +39,8 @@ import { useCreateProduct } from "@/app/api/products/use-create";
 import { useUpdateProduct } from "@/app/api/products/use-update";
 import { ApiError } from "@/app/api/api-callers/client";
 import { useDeleteProduct } from "@/app/api/products/use-delete";
+import { useRestoreProduct } from "@/app/api/products/use-restore";
+import { filterActiveProducts } from "@/lib/order-safe";
 import { isAdminRole } from "@/lib/user";
 import { useApp } from "@/providers/app-provider";
 import {
@@ -159,6 +161,7 @@ export function Products() {
   const createProduct = useCreateProduct();
   const updateProduct = useUpdateProduct();
   const deleteProduct = useDeleteProduct();
+  const restoreProduct = useRestoreProduct();
 
   const {
     data: viewingProductData,
@@ -168,7 +171,7 @@ export function Products() {
 
   const allMappedProducts = React.useMemo(
     () =>
-      (data?.data || []).map((product) => ({
+      filterActiveProducts(data?.data).map((product) => ({
         ...product,
         id: product._id,
       })),
@@ -238,6 +241,21 @@ export function Products() {
       setDeletingProductId(id);
     },
     [canDelete],
+  );
+
+  const handleRestore = React.useCallback(
+    (id: string) => {
+      if (!canDelete) return;
+      restoreProduct.mutate(id, {
+        onSuccess: (res) => {
+          toast.success(res.message || "Product restored");
+        },
+        onError: (err) => {
+          toast.error(`Failed to restore product: ${err.message}`);
+        },
+      });
+    },
+    [canDelete, restoreProduct],
   );
 
   const columns = React.useMemo<ColumnDef<Product & { id: string }>[]>(
@@ -375,17 +393,21 @@ export function Products() {
         cell: ({ row }) => (
           <div className="flex justify-end">
             <ProductRowActions
+              isDeleted={row.original.isDeleted}
               onView={() => handleView(row.original._id)}
               onEdit={() => handleEdit(row.original)}
               onDelete={
                 canDelete ? () => handleDelete(row.original._id) : undefined
+              }
+              onRestore={
+                canDelete ? () => handleRestore(row.original._id) : undefined
               }
             />
           </div>
         ),
       },
     ],
-    [canDelete, handleView, handleEdit, handleDelete],
+    [canDelete, handleView, handleEdit, handleDelete, handleRestore],
   );
 
   const handleAddProduct = (payload: ProductFormOutput) => {
@@ -395,6 +417,12 @@ export function Products() {
         setIsFormDialogOpen(false);
       },
       onError: (err) => {
+        if (err instanceof ApiError && err.isConflict) {
+          toast.error(
+            "A product with this name already exists (it may be archived and can be restored).",
+          );
+          return;
+        }
         toast.error(`Failed to create product: ${err.message}`);
       },
     });
@@ -420,8 +448,18 @@ export function Products() {
   const handleConfirmDelete = () => {
     if (!canDelete || !deletingProductId) return;
     deleteProduct.mutate(deletingProductId, {
-      onSuccess: () => {
-        toast.success("Product deleted");
+      onSuccess: (res) => {
+        const archivedId = res.id ?? deletingProductId;
+        toast.success("Product archived", {
+          description:
+            "Hidden from active inventory and new orders. Historical invoices remain intact.",
+          action: canDelete
+            ? {
+                label: "Restore",
+                onClick: () => handleRestore(archivedId),
+              }
+            : undefined,
+        });
         setDeletingProductId(null);
       },
       onError: (err) => {
@@ -594,6 +632,15 @@ export function Products() {
           setEditingProduct(viewingProductData);
           setIsFormDialogOpen(true);
         }}
+        onRestore={
+          canDelete && viewingProductData?.isDeleted
+            ? () => {
+                handleRestore(viewingProductData._id);
+                setViewingProductId(null);
+              }
+            : undefined
+        }
+        isRestoring={restoreProduct.isPending}
       />
 
       {/* Delete confirm */}
@@ -603,10 +650,11 @@ export function Products() {
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete this product?</AlertDialogTitle>
+            <AlertDialogTitle>Archive this product?</AlertDialogTitle>
             <AlertDialogDescription>
-              This action cannot be undone. The product will be permanently
-              removed from inventory.
+              This hides the product from active inventory and new orders.
+              Existing invoices and historical order records will keep its
+              details, and an admin can restore it later.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -615,7 +663,7 @@ export function Products() {
               onClick={handleConfirmDelete}
               className="bg-destructive text-white hover:bg-destructive/70"
             >
-              {deleteProduct.isPending ? "Deleting…" : "Delete"}
+              {deleteProduct.isPending ? "Archiving…" : "Archive"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

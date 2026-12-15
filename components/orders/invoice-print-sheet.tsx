@@ -226,6 +226,11 @@ export function InvoicePrintSheet({
                   </td>
                   <td className="border-r border-[#e2e8f0] px-1.5 py-1.5 text-left align-middle font-bold text-[#0f172a] [overflow-wrap:anywhere]">
                     {product.name}
+                    {product.isArchived && (
+                      <span className="ml-1 text-[8.5px] font-normal text-[#64748b]">
+                        (Archived)
+                      </span>
+                    )}
                   </td>
                   <td className="border-r border-[#e2e8f0] px-1.5 py-1.5 text-left align-middle text-[#334155] [overflow-wrap:anywhere]">
                     {product.batchNo || "-"}

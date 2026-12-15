@@ -3,8 +3,10 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import type { Order, OrderLineItem } from "@/app/api/orders/use-get-all";
 import {
+  filterActiveProducts,
   getOrderBalanceSummary,
   getOrderItems,
+  isActiveProduct,
   resolveOrderCustomer,
   resolveOrderItemProduct,
 } from "@/lib/order-safe";
@@ -61,6 +63,8 @@ describe("resolveOrderItemProduct", () => {
 
     const resolved = resolveOrderItemProduct(item);
     expect(resolved.isDeleted).toBe(false);
+    expect(resolved.isArchived).toBe(false);
+    expect(resolved.isMissing).toBe(false);
     expect(resolved.id).toBe("prod-1");
     expect(resolved.name).toBe("Akinca 30ml");
     expect(resolved.packing).toBe("30 ML");
@@ -70,7 +74,41 @@ describe("resolveOrderItemProduct", () => {
     expect(resolved.purchasePrice).toBe(120);
   });
 
-  it("handles null productId (deleted catalog product) without throwing", () => {
+  it("preserves all fields for soft-deleted (archived) products and marks isArchived=true", () => {
+    const item: OrderLineItem = {
+      productId: {
+        _id: "prod-archived",
+        name: "BERBERIS VULGARIS Q",
+        size: 30,
+        packType: "ML",
+        batchNo: "B-404",
+        mfg: "02/2025",
+        expiry: "02/2028",
+        purchasePrice: 95,
+        isDeleted: true,
+        deletedAt: "2026-12-01T12:00:00.000Z",
+        deletedBy: "admin-1",
+      },
+      quantity: 3,
+      unitPrice: 180,
+      discountPercentage: 0,
+      lineTotal: 540,
+    };
+
+    const resolved = resolveOrderItemProduct(item);
+    expect(resolved.isArchived).toBe(true);
+    expect(resolved.isMissing).toBe(false);
+    expect(resolved.isDeleted).toBe(true);
+    expect(resolved.deletedAt).toBe("2026-12-01T12:00:00.000Z");
+    expect(resolved.name).toBe("Berberis Vulgaris Q");
+    expect(resolved.packing).toBe("30 ML");
+    expect(resolved.batchNo).toBe("B-404");
+    expect(resolved.mfg).toBe("02/2025");
+    expect(resolved.expiry).toBe("02/2028");
+    expect(resolved.purchasePrice).toBe(95);
+  });
+
+  it("handles null productId (hard-deleted catalog product) without throwing", () => {
     const item: OrderLineItem = {
       productId: null,
       quantity: 1,
@@ -81,6 +119,8 @@ describe("resolveOrderItemProduct", () => {
 
     const resolved = resolveOrderItemProduct(item);
     expect(resolved.isDeleted).toBe(true);
+    expect(resolved.isArchived).toBe(false);
+    expect(resolved.isMissing).toBe(true);
     expect(resolved.id).toBeNull();
     expect(resolved.name).toBe("Deleted product");
     expect(resolved.packing).toBe("");
@@ -102,6 +142,8 @@ describe("resolveOrderItemProduct", () => {
 
     const resolved = resolveOrderItemProduct(item);
     expect(resolved.isDeleted).toBe(true);
+    expect(resolved.isArchived).toBe(false);
+    expect(resolved.isMissing).toBe(true);
     expect(resolved.id).toBe("673000000000000000009999");
     expect(resolved.name).toBe("Arnica 200C");
     expect(resolved.packing).toBe("30 ML");
@@ -233,5 +275,53 @@ describe("Invoice null-safety and on-demand PDF source contracts", () => {
     expect(downloadBtn).not.toContain("PDFDownloadLink");
     expect(downloadBtn).toContain(".toBlob()");
     expect(downloadBtn).toContain("URL.createObjectURL");
+  });
+
+  it("filters active products and wires soft-delete & restore endpoints", () => {
+    expect(isActiveProduct({ isDeleted: false })).toBe(true);
+    expect(isActiveProduct({ isDeleted: undefined })).toBe(true);
+    expect(isActiveProduct({ isDeleted: true })).toBe(false);
+    expect(isActiveProduct(null)).toBe(false);
+
+    const active = filterActiveProducts([
+      { _id: "1", isDeleted: false },
+      { _id: "2", isDeleted: true },
+      { _id: "3" },
+    ]);
+    expect(active.map((p) => p._id)).toEqual(["1", "3"]);
+
+    const restoreHook = readFileSync(
+      path.join(root, "app/api/products/use-restore.ts"),
+      "utf8",
+    );
+    const deleteHook = readFileSync(
+      path.join(root, "app/api/products/use-delete.ts"),
+      "utf8",
+    );
+    const orderForm = readFileSync(
+      path.join(root, "components/orders/order-form.tsx"),
+      "utf8",
+    );
+    const itemsTable = readFileSync(
+      path.join(root, "components/admin/orders/order-items-table.tsx"),
+      "utf8",
+    );
+    const printSheet = readFileSync(
+      path.join(root, "components/orders/invoice-print-sheet.tsx"),
+      "utf8",
+    );
+    const pdfV2 = readFileSync(
+      path.join(root, "components/orders/pdf-v2/order-pdf-v2.tsx"),
+      "utf8",
+    );
+
+    expect(restoreHook).toContain("/api/products/${productId}/restore");
+    expect(deleteHook).toContain("isDeleted");
+    expect(deleteHook).toContain("deletedAt");
+    expect(deleteHook).toContain("deletedBy");
+    expect(orderForm).toContain("filterActiveProducts");
+    expect(itemsTable).toContain("product.isArchived");
+    expect(printSheet).toContain("product.isArchived");
+    expect(pdfV2).toContain("product.isArchived");
   });
 });

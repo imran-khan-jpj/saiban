@@ -18,6 +18,9 @@ export interface Product {
   batchNo?: string;
   expiry?: string;
   mfg?: string;
+  isDeleted?: boolean;
+  deletedAt?: string | null;
+  deletedBy?: string | null;
   createdAt: string;
   updatedAt: string;
   __v: number;

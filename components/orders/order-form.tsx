@@ -40,6 +40,7 @@ import {
 } from "@/app/api/customers/use-get-all";
 import { useGetAllProducts, type Product } from "@/app/api/products/use-get-all";
 import { ExpiryBadge } from "@/components/admin/products/expiry-badge";
+import { filterActiveProducts, isActiveProduct } from "@/lib/order-safe";
 import { calculateOrderSummary } from "@/lib/order-summary";
 import {
   canSubmitOrderForm,
@@ -168,7 +169,7 @@ export function OrderForm({
   );
 
   const apiProducts = React.useMemo<Product[]>(
-    () => productsData?.data || [],
+    () => filterActiveProducts(productsData?.data),
     [productsData],
   );
 
@@ -176,7 +177,7 @@ export function OrderForm({
     const all = [...apiProducts, ...selectedProducts];
     const seen = new Set<string>();
     return all.filter((p) => {
-      if (!p || !p._id || seen.has(p._id)) return false;
+      if (!isActiveProduct(p) || !p._id || seen.has(p._id)) return false;
       seen.add(p._id);
       return true;
     });
@@ -269,7 +270,7 @@ export function OrderForm({
 
   const handleProductChange = (index: number, productId: string) => {
     const product = productsById.get(productId);
-    if (!product) return;
+    if (!product || !isActiveProduct(product)) return;
 
     setSelectedProducts((prev) => {
       if (prev.some((p) => p._id === productId)) return prev;

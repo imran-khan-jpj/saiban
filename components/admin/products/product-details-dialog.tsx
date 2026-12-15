@@ -12,7 +12,7 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { IconPencil } from "@tabler/icons-react";
+import { IconPencil, IconRestore } from "@tabler/icons-react";
 import type { Product } from "@/app/api/products/use-get-all";
 import {
   formatCurrency,
@@ -32,6 +32,8 @@ interface ProductDetailsDialogProps {
   isLoading: boolean;
   isError: boolean;
   onEdit?: () => void;
+  onRestore?: () => void;
+  isRestoring?: boolean;
 }
 
 export function ProductDetailsDialog({
@@ -41,6 +43,8 @@ export function ProductDetailsDialog({
   isLoading,
   isError,
   onEdit,
+  onRestore,
+  isRestoring = false,
 }: ProductDetailsDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -71,9 +75,16 @@ export function ProductDetailsDialog({
             <div className="space-y-6">
             {/* Identity */}
             <div>
-              <h3 className="text-xl font-semibold tracking-tight">
-                {formatProductName(product.name)}
-              </h3>
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="text-xl font-semibold tracking-tight">
+                  {formatProductName(product.name)}
+                </h3>
+                {product.isDeleted && (
+                  <Badge variant="secondary" className="text-xs font-normal">
+                    Archived
+                  </Badge>
+                )}
+              </div>
               <div className="mt-1.5 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
                 <span className="tabular-nums">
                   {product.size} {product.packType}
@@ -85,6 +96,14 @@ export function ProductDetailsDialog({
                 >
                   {product.formulation}
                 </Badge>
+                {product.isDeleted && product.deletedAt && (
+                  <>
+                    <span aria-hidden>·</span>
+                    <span className="text-xs">
+                      Archived on {formatDate(product.deletedAt)}
+                    </span>
+                  </>
+                )}
               </div>
             </div>
 
@@ -224,15 +243,24 @@ export function ProductDetailsDialog({
           )}
         </DialogBody>
 
-        {product && onEdit && (
+        {product && (onEdit || (product.isDeleted && onRestore)) && (
           <DialogFooter>
             <Button variant="outline" onClick={() => onOpenChange(false)}>
               Close
             </Button>
-            <Button onClick={onEdit}>
-              <IconPencil className="h-4 w-4 mr-2" />
-              Edit product
-            </Button>
+            {product.isDeleted && onRestore ? (
+              <Button onClick={onRestore} disabled={isRestoring}>
+                <IconRestore className="h-4 w-4 mr-2" />
+                {isRestoring ? "Restoring…" : "Restore product"}
+              </Button>
+            ) : (
+              onEdit && (
+                <Button onClick={onEdit}>
+                  <IconPencil className="h-4 w-4 mr-2" />
+                  Edit product
+                </Button>
+              )
+            )}
           </DialogFooter>
         )}
       </DialogContent>

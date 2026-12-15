@@ -3,6 +3,10 @@ import { deleteClient } from "../api-callers/client";
 
 export interface DeleteProductResponse {
   message: string;
+  id: string;
+  isDeleted: boolean;
+  deletedAt: string | null;
+  deletedBy: string | null;
 }
 
 export const useDeleteProduct = () => {
@@ -16,8 +20,9 @@ export const useDeleteProduct = () => {
       return response;
     },
     onSuccess: () => {
-      // Invalidate products queries to refetch the list
       queryClient.invalidateQueries({ queryKey: ["products"] });
+      queryClient.invalidateQueries({ queryKey: ["orders"] });
+      queryClient.invalidateQueries({ queryKey: ["order"] });
     },
   });
 };

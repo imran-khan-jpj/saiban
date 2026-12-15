@@ -12,6 +12,7 @@ import {
   IconDots,
   IconEye,
   IconPencil,
+  IconRestore,
   IconTrash,
 } from "@tabler/icons-react";
 
@@ -19,12 +20,16 @@ interface ProductRowActionsProps {
   onView: () => void;
   onEdit: () => void;
   onDelete?: () => void;
+  onRestore?: () => void;
+  isDeleted?: boolean;
 }
 
 export function ProductRowActions({
   onView,
   onEdit,
   onDelete,
+  onRestore,
+  isDeleted = false,
 }: ProductRowActionsProps) {
   return (
     <DropdownMenu>
@@ -43,11 +48,13 @@ export function ProductRowActions({
           <IconEye className="mr-2 h-4 w-4" />
           View details
         </DropdownMenuItem>
-        <DropdownMenuItem onClick={onEdit}>
-          <IconPencil className="mr-2 h-4 w-4" />
-          Edit
-        </DropdownMenuItem>
-        {onDelete && (
+        {!isDeleted && (
+          <DropdownMenuItem onClick={onEdit}>
+            <IconPencil className="mr-2 h-4 w-4" />
+            Edit
+          </DropdownMenuItem>
+        )}
+        {!isDeleted && onDelete && (
           <>
             <DropdownMenuSeparator />
             <DropdownMenuItem
@@ -56,6 +63,15 @@ export function ProductRowActions({
             >
               <IconTrash className="mr-2 h-4 w-4" />
               Delete
+            </DropdownMenuItem>
+          </>
+        )}
+        {isDeleted && onRestore && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onClick={onRestore}>
+              <IconRestore className="mr-2 h-4 w-4" />
+              Restore
             </DropdownMenuItem>
           </>
         )}

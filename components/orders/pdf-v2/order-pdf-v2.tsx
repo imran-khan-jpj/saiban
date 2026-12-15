@@ -209,7 +209,9 @@ export function OrderPDFV2({
                   {index + 1}
                 </Cell>
                 <Cell column={s.colItem} strong zebra={zebra}>
-                  {product.name}
+                  {product.isArchived
+                    ? `${product.name} (Archived)`
+                    : product.name}
                 </Cell>
                 <Cell column={s.colBatchNo} zebra={zebra}>
                   {product.batchNo || "-"}

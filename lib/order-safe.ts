@@ -28,7 +28,32 @@ export interface ResolvedOrderItemProduct {
   mfg: string;
   expiry: string;
   purchasePrice?: ApiCurrencyAmount;
+  /** True when the product is soft-deleted (`isDeleted: true`) or missing. */
   isDeleted: boolean;
+  /** True when the product is soft-deleted (`isDeleted: true`) with preserved details. */
+  isArchived: boolean;
+  /** True when `productId` is null/unpopulated and no catalog record is present. */
+  isMissing: boolean;
+  deletedAt: string | null;
+}
+
+/**
+ * Returns true if a product is active (not soft-deleted).
+ */
+export function isActiveProduct(
+  product: { isDeleted?: boolean | null } | null | undefined,
+): boolean {
+  return Boolean(product) && product?.isDeleted !== true;
+}
+
+/**
+ * Filters out soft-deleted (`isDeleted: true`) products from an array.
+ */
+export function filterActiveProducts<
+  T extends { isDeleted?: boolean | null },
+>(products: T[] | null | undefined): T[] {
+  if (!Array.isArray(products)) return [];
+  return products.filter((product) => isActiveProduct(product));
 }
 
 /**
@@ -86,6 +111,9 @@ export function resolveOrderItemProduct(
   if (typeof rawProduct === "object" && rawProduct !== null) {
     const id = rawProduct._id?.trim() || null;
     const rawName = rawProduct.name ?? item.productName;
+    const hasName = Boolean(rawName?.trim());
+    const isMissing = !hasName;
+    const isArchived = rawProduct.isDeleted === true && !isMissing;
     const name = formatProductName(rawName) || "Deleted product";
     const size = rawProduct.size != null ? String(rawProduct.size) : "";
     const packType = rawProduct.packType?.trim() ?? "";
@@ -101,7 +129,10 @@ export function resolveOrderItemProduct(
       mfg: rawProduct.mfg?.trim() || item.mfg?.trim() || "",
       expiry: rawProduct.expiry?.trim() || item.expiry?.trim() || "",
       purchasePrice: rawProduct.purchasePrice,
-      isDeleted: !rawProduct.name?.trim(),
+      isDeleted: isArchived || isMissing,
+      isArchived,
+      isMissing,
+      deletedAt: rawProduct.deletedAt ?? null,
     };
   }
 
@@ -122,6 +153,9 @@ export function resolveOrderItemProduct(
     expiry: item.expiry?.trim() ?? "",
     purchasePrice: undefined,
     isDeleted: true,
+    isArchived: false,
+    isMissing: true,
+    deletedAt: null,
   };
 }
 

@@ -10,6 +10,7 @@ import { useGetAllOrders } from "@/app/api/orders/use-get-all";
 import { useApp } from "@/providers/app-provider";
 import { ADMIN_ROUTES } from "@/lib/admin-routes";
 import { getExpiryStatus } from "@/lib/expiry";
+import { filterActiveProducts } from "@/lib/order-safe";
 import {
   formatCurrency,
   formatCurrencyWhole,
@@ -52,7 +53,7 @@ export function Dashboard() {
 
   const expiredProductsCount = React.useMemo(
     () =>
-      (allProductsData?.data ?? []).filter(
+      filterActiveProducts(allProductsData?.data).filter(
         (product) => getExpiryStatus(product.expiry) === "expired",
       ).length,
     [allProductsData],

@@ -27,6 +27,9 @@ export interface UpdateProductResponse {
     purchasePrice?: number;
     lowStockThreshold: number;
     quantityInStock: number;
+    isDeleted?: boolean;
+    deletedAt?: string | null;
+    deletedBy?: string | null;
     createdAt: string;
     updatedAt: string;
     __v: number;

@@ -14,6 +14,7 @@ import type { Product } from "@/app/api/products/use-get-all";
 import { ADMIN_ROUTES } from "@/lib/admin-routes";
 import { StatusBadge } from "@/components/common/status-badge";
 import { TruncatedTooltip } from "@/components/common/truncated-tooltip";
+import { filterActiveProducts } from "@/lib/order-safe";
 import { formatProductName } from "@/lib/utils";
 
 interface InventoryRowProps {
@@ -64,8 +65,8 @@ export function InventoryAlerts() {
     "out_of_stock",
   );
 
-  const lowStock = lowData?.data ?? [];
-  const outOfStock = outData?.data ?? [];
+  const lowStock = filterActiveProducts(lowData?.data);
+  const outOfStock = filterActiveProducts(outData?.data);
   const lowTotal = lowData?.pagination.total ?? 0;
   const outTotal = outData?.pagination.total ?? 0;
 

@@ -1,9 +1,11 @@
 "use client";
 
 import type { Order } from "@/app/api/orders/use-get-all";
+import { Badge } from "@/components/ui/badge";
 import { resolveOrderItemProduct } from "@/lib/order-safe";
 import {
   formatCurrency,
+  formatDate,
   formatPercent,
   getMarginPercent,
   getProfit,
@@ -84,18 +86,33 @@ export function OrderItemsTable({ items }: OrderItemsTableProps) {
               return (
                 <tr key={idx} className="text-sm text-foreground">
                   <td className="px-5 py-3">
-                    <p
-                      className={
-                        product.isDeleted
-                          ? "font-medium text-muted-foreground italic"
-                          : "font-medium text-foreground"
-                      }
-                    >
-                      {product.name}
-                    </p>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <p
+                        className={
+                          product.isMissing
+                            ? "font-medium text-muted-foreground italic"
+                            : "font-medium text-foreground"
+                        }
+                      >
+                        {product.name}
+                      </p>
+                      {product.isArchived && (
+                        <Badge
+                          variant="secondary"
+                          className="px-1.5 py-0 text-[10px] font-normal"
+                          title={
+                            product.deletedAt
+                              ? `Archived on ${formatDate(product.deletedAt)}`
+                              : "Archived product"
+                          }
+                        >
+                          Archived
+                        </Badge>
+                      )}
+                    </div>
                     <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
                       {product.packing ||
-                        (product.isDeleted ? "Removed from catalog" : "")}
+                        (product.isMissing ? "Removed from catalog" : "")}
                     </p>
                   </td>
                   <td className="px-5 py-3 text-right tabular-nums">

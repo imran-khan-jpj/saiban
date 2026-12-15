@@ -32,6 +32,9 @@ export interface OrderProduct {
   updatedAt?: string;
   mfg?: string;
   expiry?: string;
+  isDeleted?: boolean;
+  deletedAt?: string | null;
+  deletedBy?: string | null;
   __v?: number;
 }
 
