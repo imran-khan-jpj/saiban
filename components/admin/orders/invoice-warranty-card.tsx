@@ -68,7 +68,7 @@ export function InvoiceWarrantyCard({
               {formattedTime ? `Saved at ${formattedTime}` : "Saved"}
             </span>
           ) : (
-            <span className="text-muted-foreground">Default note</span>
+            <span className="text-muted-foreground">No extra remarks</span>
           )}
         </div>
       </header>
@@ -77,7 +77,7 @@ export function InvoiceWarrantyCard({
         <Textarea
           id="invoice-warranty-note"
           aria-label="Invoice warranty note"
-          placeholder="Enter warranty or additional notes to include on the invoice..."
+          placeholder="Optional additional remarks for this invoice..."
           value={draftNote}
           onChange={(e) => onDraftChange(e.target.value)}
           onKeyDown={handleKeyDown}
@@ -97,7 +97,8 @@ export function InvoiceWarrantyCard({
 
         <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
           <p className="text-xs text-muted-foreground">
-            Appears at the bottom left of the invoice PDF and print preview.
+            Form 10 legal warranty is permanently included on every invoice. Add
+            any optional extra remarks below.
           </p>
 
           <div className="flex items-center gap-2">

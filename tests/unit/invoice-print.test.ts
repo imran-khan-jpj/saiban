@@ -1,12 +1,30 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import {
+  DEFAULT_INVOICE_WARRANTY_NOTE,
+  FORM_10_HEADER_LABEL,
+  FORM_10_WARRANTY_BODY,
+  FORM_10_WARRANTY_HEADING,
+  FORM_10_WARRANTY_PARTY_B,
+  formatWarrantyBuyerLine,
+  MANUFACTURER_DRAP_ENLISTMENT,
+  MANUFACTURER_NAME,
+} from "@/components/orders/constants";
 
 describe("Invoice print preview and @media print CSS contracts", () => {
   const root = process.cwd();
   const globalsCss = readFileSync(path.join(root, "app/globals.css"), "utf8");
   const printSheetSrc = readFileSync(
     path.join(root, "components/orders/invoice-print-sheet.tsx"),
+    "utf8",
+  );
+  const orderPdfSrc = readFileSync(
+    path.join(root, "components/orders/pdf-v2/order-pdf-v2.tsx"),
+    "utf8",
+  );
+  const pdfStylesSrc = readFileSync(
+    path.join(root, "components/orders/pdf-v2/styles.ts"),
     "utf8",
   );
   const orderDetailSrc = readFileSync(
@@ -21,6 +39,7 @@ describe("Invoice print preview and @media print CSS contracts", () => {
     expect(globalsCss).toContain("display: table-header-group");
     expect(globalsCss).toContain(".invoice-print-row");
     expect(globalsCss).toContain(".invoice-print-bottom");
+    expect(globalsCss).toContain(".invoice-print-warranty");
     expect(globalsCss).toContain("break-inside: avoid");
   });
 
@@ -39,5 +58,45 @@ describe("Invoice print preview and @media print CSS contracts", () => {
     expect(orderDetailSrc).toContain("Print Preview");
     expect(orderDetailSrc).toContain("InvoicePrintPreviewDialog");
     expect(orderDetailSrc).toContain("InvoiceWarrantyCard");
+  });
+
+  it("formats buyer line A cleanly without a trailing comma when address is empty", () => {
+    expect(
+      formatWarrantyBuyerLine("Al-Shifa Homeo Store", "Gulberg III, Lahore"),
+    ).toBe("Al-Shifa Homeo Store, Gulberg III, Lahore");
+    expect(formatWarrantyBuyerLine("Al-Shifa Homeo Store", "")).toBe(
+      "Al-Shifa Homeo Store",
+    );
+    expect(formatWarrantyBuyerLine("  Al-Shifa Homeo Store  ", "   ")).toBe(
+      "Al-Shifa Homeo Store",
+    );
+    expect(formatWarrantyBuyerLine("", "Lahore")).toBe("Lahore");
+    expect(formatWarrantyBuyerLine("", "")).toBe("-");
+  });
+
+  it("hardcodes permanent Form 10 warranty and Roots Pharma branding in both templates", () => {
+    expect(DEFAULT_INVOICE_WARRANTY_NOTE).toBe("");
+    expect(FORM_10_HEADER_LABEL).toBe("FORM 10 [See Rule 9(2)]");
+    expect(MANUFACTURER_NAME).toBe("Roots Pharma (Pvt.) Ltd.");
+    expect(MANUFACTURER_DRAP_ENLISTMENT).toBe("DRAP ENLISTMENT #00553");
+    expect(FORM_10_WARRANTY_HEADING).toBe("WARRANTY (Form 10 — See Rule 9(2)):");
+    expect(FORM_10_WARRANTY_BODY).toContain("Drug Act / DRAP Act 2012");
+    expect(FORM_10_WARRANTY_PARTY_B).toBe(
+      "Roots Pharma (Pvt.) Ltd., Plot # 602, Sundar Industrial Estate, Raiwind Road, Lahore, Pakistan.",
+    );
+
+    for (const source of [printSheetSrc, orderPdfSrc]) {
+      expect(source).toContain("FORM_10_HEADER_LABEL");
+      expect(source).toContain("FORM_10_WARRANTY_HEADING");
+      expect(source).toContain("FORM_10_WARRANTY_BODY");
+      expect(source).toContain("FORM_10_WARRANTY_PARTY_B");
+      expect(source).toContain("MANUFACTURER_NAME");
+      expect(source).toContain("MANUFACTURER_DRAP_ENLISTMENT");
+      expect(source).toContain("Authorized Signature");
+      expect(source).not.toContain("Saiban Homoeopathic Pharma");
+      expect(source).not.toContain("Reg. Trademark");
+    }
+
+    expect(pdfStylesSrc).not.toContain("companyTrademark");
   });
 });

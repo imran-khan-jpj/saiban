@@ -19,6 +19,16 @@ import {
   formatLocation,
   parseCurrency,
 } from "@/lib/utils";
+import {
+  FORM_10_HEADER_LABEL,
+  FORM_10_WARRANTY_BODY,
+  FORM_10_WARRANTY_HEADING,
+  FORM_10_WARRANTY_PARTY_B,
+  formatWarrantyBuyerLine,
+  MANUFACTURER_ADDRESS,
+  MANUFACTURER_DRAP_ENLISTMENT,
+  MANUFACTURER_NAME,
+} from "./constants";
 
 interface InvoicePrintSheetProps {
   order: Order;
@@ -68,20 +78,23 @@ export function InvoicePrintSheet({
         <img
           src="/logos/roots-logo.jpeg"
           alt="Roots Pharma logo"
-          className="h-[78px] w-[78px] shrink-0 object-contain"
+          className="h-[96px] w-[132px] shrink-0 object-contain"
         />
 
         <div className="min-w-0 flex-1 px-2 text-center">
-          <h1 className="text-[18px] font-bold leading-tight text-[#0f172a]">
-            Saiban Homoeopathic Pharma
+          <p className="text-[10px] font-semibold uppercase tracking-[0.5px] text-[#64748b]">
+            Manufactured By
+          </p>
+          <h1 className="text-[15px] font-bold leading-tight text-[#0f172a]">
+            {MANUFACTURER_NAME}
           </h1>
-          <p className="mt-1 text-[9.5px] font-bold tracking-[0.4px] text-[#64748b]">
-            &#174; Reg. Trademark No. 875322
+          <p className="mt-0.5 text-[10px] text-[#334155]">
+            {MANUFACTURER_ADDRESS}
           </p>
-          <p className="mt-1 text-[10px] text-[#64748b]">
-            Mfg. By Root&apos;s Pharma, Lahore &middot; DRAP Enlistment #00553
+          <p className="mt-0.5 text-[10px] font-bold tracking-[0.4px] text-[#0d9488]">
+            {MANUFACTURER_DRAP_ENLISTMENT}
           </p>
-          <p className="mt-0.5 text-[10px] text-[#64748b]">
+          <p className="mt-0.5 text-[9.5px] text-[#64748b]">
             Email:{" "}
             <strong className="font-bold text-[#334155]">
               saqibch51700@gmail.com
@@ -94,15 +107,18 @@ export function InvoicePrintSheet({
 
         <img
           src="/logos/saiban-logo.jpeg"
-          alt="Saiban Homoeopathic Pharma logo"
-          className="h-[78px] w-[78px] shrink-0 object-contain"
+          alt="Marketing By Saiban logo"
+          className="h-[74px] w-[98px] shrink-0 object-contain"
         />
       </header>
 
       {/* Title Band */}
-      <div className="mt-3.5 mb-3 flex items-center justify-between">
-        <div className="text-[21px] font-bold tracking-[1px] text-[#0f172a]">
-          <span className="text-[#0d9488]">SALES </span>INVOICE
+      <div className="mt-3.5 mb-3 flex items-center justify-between gap-3">
+        <div className="text-[19px] font-bold tracking-[0.8px] text-[#0f172a]">
+          <span className="text-[#0d9488]">INVOICE</span> / WARRANTY
+        </div>
+        <div className="text-[11px] font-bold tracking-[0.5px] text-[#334155]">
+          {FORM_10_HEADER_LABEL}
         </div>
       </div>
 
@@ -292,8 +308,8 @@ export function InvoicePrintSheet({
         </table>
       </div>
 
-      {/* Bottom Region: Warranty, Totals Summary & Signature */}
-      <section className="invoice-print-bottom mt-6 flex items-start gap-4">
+      {/* Bottom Region: Item Count, Optional Remarks & Totals Summary */}
+      <section className="invoice-print-bottom mt-5 flex items-start gap-4">
         <div className="w-[55%]">
           <div className="mb-2.5 inline-flex items-center rounded-[4px] border border-[#0d9488] bg-[#f0fdfa] px-2.5 py-1 text-[10.5px] font-bold text-[#0d9488]">
             Total Items: {items.length} &middot; Total Qty: {totalQty}
@@ -302,7 +318,7 @@ export function InvoicePrintSheet({
           {trimmedNote ? (
             <div className="rounded-[6px] border border-[#e2e8f0] bg-[#f8fafc] p-2.5">
               <div className="mb-1 text-[10.5px] font-bold text-[#0f172a]">
-                Warranty
+                Additional Remarks
               </div>
               <p className="whitespace-pre-wrap break-words text-[9.5px] leading-[1.45] text-[#334155]">
                 {customNote}
@@ -388,19 +404,47 @@ export function InvoicePrintSheet({
               </div>
             )}
           </div>
+        </div>
+      </section>
 
-          <div className="mt-7 flex justify-end">
-            <div className="w-[155px] border-t border-[#334155] pt-1 text-center text-[10px] text-[#64748b]">
-              Dispatch Officer
-            </div>
+      {/* Permanent Form 10 Legal Warranty Footer */}
+      <section className="invoice-print-warranty mt-4 border-t border-[#cbd5e1] pt-3">
+        <p className="text-[9.5px] leading-[1.45] text-[#1e293b]">
+          <strong className="font-bold text-[#0f172a]">
+            {FORM_10_WARRANTY_HEADING}
+          </strong>{" "}
+          {FORM_10_WARRANTY_BODY}
+        </p>
+
+        <div className="mt-2 space-y-1 text-[9.5px] leading-[1.4] text-[#1e293b]">
+          <div>
+            <strong className="font-bold text-[#0f172a]">A.</strong>{" "}
+            {formatWarrantyBuyerLine(customer.fullName, address)}
+          </div>
+          <div>
+            <strong className="font-bold text-[#0f172a]">B.</strong>{" "}
+            {FORM_10_WARRANTY_PARTY_B}
+          </div>
+        </div>
+
+        <div className="mt-5 flex items-end justify-between text-[10px] text-[#334155]">
+          <div>
+            Date:{" "}
+            <strong className="font-bold text-[#0f172a]">
+              {formatDate(order.createdAt)}
+            </strong>
+          </div>
+          <div>
+            Authorized Signature:{" "}
+            <span className="inline-block w-[170px] border-b border-[#334155]" />
           </div>
         </div>
       </section>
 
       {/* Footer */}
-      <footer className="mt-6 flex items-center justify-between border-t border-[#e2e8f0] pt-1.5 text-[9px] text-[#64748b]">
+      <footer className="mt-4 flex items-center justify-between border-t border-[#e2e8f0] pt-1.5 text-[9px] text-[#64748b]">
         <span>
-          Saiban Homoeopathic Pharma &middot; Computer-generated invoice
+          {MANUFACTURER_NAME} &middot; Computer-generated invoice
         </span>
         <span>{order.invoiceNumber || order._id}</span>
       </footer>

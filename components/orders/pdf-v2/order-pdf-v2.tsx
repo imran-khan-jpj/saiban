@@ -26,6 +26,16 @@ import {
   formatLocation,
   parseCurrency,
 } from "@/lib/utils";
+import {
+  FORM_10_HEADER_LABEL,
+  FORM_10_WARRANTY_BODY,
+  FORM_10_WARRANTY_HEADING,
+  FORM_10_WARRANTY_PARTY_B,
+  formatWarrantyBuyerLine,
+  MANUFACTURER_ADDRESS,
+  MANUFACTURER_DRAP_ENLISTMENT,
+  MANUFACTURER_NAME,
+} from "../constants";
 import { pdfV2Styles as s } from "./styles";
 
 interface OrderPDFV2Props {
@@ -102,7 +112,7 @@ export function OrderPDFV2({
   return (
     <Document
       title={`Invoice ${order.invoiceNumber ?? order._id}`}
-      author="Saiban Homoeopathic Pharma"
+      author={MANUFACTURER_NAME}
     >
       <Page size="A4" style={s.page}>
         {/* ----------------------------------------------------- header */}
@@ -110,17 +120,14 @@ export function OrderPDFV2({
           {parentCompanyLogo && (
             // PDF-only Image from @react-pdf/renderer (not an HTML <img>).
             // eslint-disable-next-line jsx-a11y/alt-text
-            <Image src={parentCompanyLogo} style={s.logo} />
+            <Image src={parentCompanyLogo} style={s.logoManufacturer} />
           )}
 
           <View style={s.headerCenter}>
-            <Text style={s.companyName}>Saiban Homoeopathic Pharma</Text>
-            <Text style={s.companyTrademark}>
-              &#174; Reg. Trademark No. 875322
-            </Text>
-            <Text style={s.companyTagline}>
-              Mfg. By Root&apos;s Pharma, Lahore · DRAP Enlistment #00553
-            </Text>
+            <Text style={s.manufacturedByLabel}>Manufactured By</Text>
+            <Text style={s.companyName}>{MANUFACTURER_NAME}</Text>
+            <Text style={s.manufacturerAddress}>{MANUFACTURER_ADDRESS}</Text>
+            <Text style={s.drapEnlistment}>{MANUFACTURER_DRAP_ENLISTMENT}</Text>
             <Text style={s.companyTagline}>
               Email: <Text style={s.companyTaglineStrong}>saqibch51700@gmail.com</Text>
               {"   "}Phone: <Text style={s.companyTaglineStrong}>0316 7072121</Text>
@@ -129,15 +136,16 @@ export function OrderPDFV2({
 
           {companyLogo && (
             // eslint-disable-next-line jsx-a11y/alt-text
-            <Image src={companyLogo} style={s.logo} />
+            <Image src={companyLogo} style={s.logoMarketing} />
           )}
         </View>
 
         {/* ----------------------------------------------- invoice title */}
         <View style={s.titleBand}>
           <Text style={s.invoiceTitle}>
-            <Text style={s.invoiceTitleAccent}>SALES </Text>INVOICE
+            <Text style={s.invoiceTitleAccent}>INVOICE</Text> / WARRANTY
           </Text>
+          <Text style={s.formLabel}>{FORM_10_HEADER_LABEL}</Text>
         </View>
 
         {/* ------------------------------------------------- meta cards */}
@@ -279,9 +287,9 @@ export function OrderPDFV2({
               </Text>
             </View>
 
-            {customNote ? (
+            {customNote?.trim() ? (
               <View style={s.noteCard}>
-                <Text style={s.noteTitle}>Warranty</Text>
+                <Text style={s.noteTitle}>Additional Remarks</Text>
                 <Text style={s.noteText}>{customNote}</Text>
               </View>
             ) : null}
@@ -352,11 +360,39 @@ export function OrderPDFV2({
                 </View>
               )}
             </View>
+          </View>
+        </View>
 
-            <View style={s.signatureBlock}>
-              <View style={s.signatureLine}>
-                <Text style={s.signatureLabel}>Dispatch Officer</Text>
-              </View>
+        {/* ------------------------------------ permanent Form 10 warranty */}
+        <View style={s.warrantySection} wrap={false}>
+          <Text style={s.warrantyText}>
+            <Text style={s.warrantyHeading}>{FORM_10_WARRANTY_HEADING} </Text>
+            {FORM_10_WARRANTY_BODY}
+          </Text>
+
+          <View style={s.warrantyParties}>
+            <Text style={s.warrantyPartyLine}>
+              <Text style={s.warrantyHeading}>A. </Text>
+              {formatWarrantyBuyerLine(customer.fullName, address)}
+            </Text>
+            <Text style={s.warrantyPartyLine}>
+              <Text style={s.warrantyHeading}>B. </Text>
+              {FORM_10_WARRANTY_PARTY_B}
+            </Text>
+          </View>
+
+          <View style={s.warrantySignatureRow}>
+            <Text style={s.warrantyDateText}>
+              Date:{" "}
+              <Text style={s.warrantyDateValue}>
+                {formatDate(order.createdAt)}
+              </Text>
+            </Text>
+            <View style={s.warrantySignatureGroup}>
+              <Text style={s.warrantySignatureLabel}>
+                Authorized Signature:
+              </Text>
+              <View style={s.warrantySignatureLine} />
             </View>
           </View>
         </View>
@@ -364,7 +400,7 @@ export function OrderPDFV2({
         {/* ----------------------------------------------------- footer */}
         <View style={s.footer} fixed>
           <Text style={s.footerText}>
-            Saiban Homoeopathic Pharma · Computer-generated invoice
+            {MANUFACTURER_NAME} · Computer-generated invoice
           </Text>
           <Text
             style={s.footerText}

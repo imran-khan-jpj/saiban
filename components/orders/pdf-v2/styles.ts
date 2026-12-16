@@ -39,39 +39,59 @@ export const pdfV2Styles = StyleSheet.create({
     borderBottomWidth: 2,
     borderBottomColor: tokens.accent,
   },
-  logo: {
-    width: 92,
-    height: 92,
+  logoManufacturer: {
+    width: 122,
+    height: 90,
+    objectFit: "contain",
+  },
+  logoMarketing: {
+    width: 88,
+    height: 67,
     objectFit: "contain",
   },
   headerCenter: {
     flex: 1,
-    paddingHorizontal: 12,
+    paddingHorizontal: 10,
     alignItems: "center",
   },
+  manufacturedByLabel: {
+    fontSize: 7.5,
+    fontFamily: "Helvetica-Bold",
+    color: tokens.muted,
+    textTransform: "uppercase",
+    letterSpacing: 0.5,
+    marginBottom: 2,
+    textAlign: "center",
+  },
   companyName: {
-    fontSize: 15,
+    fontSize: 12.5,
     fontFamily: "Helvetica-Bold",
     color: tokens.ink,
-    marginBottom: 6,
-    textAlign: "center",
-  },
-  companyTrademark: {
-    fontSize: 7,
-    fontFamily: "Helvetica-Bold",
-    color: tokens.muted,
-    letterSpacing: 0.4,
-    marginBottom: 7,
-    textAlign: "center",
-  },
-  companyTagline: {
-    fontSize: 7.5,
-    color: tokens.muted,
     marginBottom: 3,
     textAlign: "center",
   },
-  companyTaglineStrong: {
+  manufacturerAddress: {
     fontSize: 7.5,
+    color: tokens.inkSoft,
+    marginBottom: 2,
+    textAlign: "center",
+  },
+  drapEnlistment: {
+    fontSize: 7.5,
+    fontFamily: "Helvetica-Bold",
+    color: tokens.accent,
+    letterSpacing: 0.4,
+    marginBottom: 3,
+    textAlign: "center",
+  },
+  companyTagline: {
+    fontSize: 7.2,
+    color: tokens.muted,
+    marginBottom: 2,
+    textAlign: "center",
+  },
+  companyTaglineStrong: {
+    fontSize: 7.2,
     color: tokens.inkSoft,
     fontFamily: "Helvetica-Bold",
   },
@@ -85,13 +105,19 @@ export const pdfV2Styles = StyleSheet.create({
     marginBottom: 10,
   },
   invoiceTitle: {
-    fontSize: 18,
+    fontSize: 16,
     fontFamily: "Helvetica-Bold",
-    letterSpacing: 1,
+    letterSpacing: 0.8,
     color: tokens.ink,
   },
   invoiceTitleAccent: {
     color: tokens.accent,
+  },
+  formLabel: {
+    fontSize: 8.5,
+    fontFamily: "Helvetica-Bold",
+    letterSpacing: 0.4,
+    color: tokens.inkSoft,
   },
 
   /* ------------------------------------------------------------ meta cards */
@@ -223,7 +249,7 @@ export const pdfV2Styles = StyleSheet.create({
   bottomRow: {
     flexDirection: "row",
     gap: 12,
-    marginTop: 24,
+    marginTop: 16,
   },
   leftColumn: {
     width: "55%",
@@ -345,20 +371,58 @@ export const pdfV2Styles = StyleSheet.create({
     color: "#ffffff",
   },
 
-  signatureBlock: {
-    marginTop: 18,
+  /* ------------------------------------------------ permanent Form 10 warranty */
+  warrantySection: {
+    marginTop: 14,
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: tokens.line,
+  },
+  warrantyText: {
+    fontSize: 7.5,
+    color: tokens.ink,
+    lineHeight: 1.4,
+  },
+  warrantyHeading: {
+    fontFamily: "Helvetica-Bold",
+    color: tokens.ink,
+  },
+  warrantyParties: {
+    marginTop: 5,
+    gap: 2.5,
+  },
+  warrantyPartyLine: {
+    fontSize: 7.5,
+    color: tokens.ink,
+    lineHeight: 1.35,
+  },
+  warrantySignatureRow: {
+    marginTop: 16,
+    flexDirection: "row",
+    justifyContent: "space-between",
     alignItems: "flex-end",
   },
-  signatureLine: {
-    width: 150,
-    borderTopWidth: 1,
-    borderTopColor: tokens.inkSoft,
-    paddingTop: 3,
+  warrantyDateText: {
+    fontSize: 8,
+    color: tokens.inkSoft,
   },
-  signatureLabel: {
-    fontSize: 7.5,
-    color: tokens.muted,
-    textAlign: "center",
+  warrantyDateValue: {
+    fontFamily: "Helvetica-Bold",
+    color: tokens.ink,
+  },
+  warrantySignatureGroup: {
+    flexDirection: "row",
+    alignItems: "flex-end",
+    gap: 6,
+  },
+  warrantySignatureLabel: {
+    fontSize: 8,
+    color: tokens.inkSoft,
+  },
+  warrantySignatureLine: {
+    width: 150,
+    borderBottomWidth: 1,
+    borderBottomColor: tokens.inkSoft,
   },
 
   /* ---------------------------------------------------------------- footer */

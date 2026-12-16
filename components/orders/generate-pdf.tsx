@@ -132,7 +132,7 @@ export function GeneratePDF({
     <div className="space-y-4 rounded-lg bg-card max-w-4xl">
       <div className="space-y-2 flex items-center gap-2">
         <div className="flex-1">
-          <Label htmlFor="customNote">Warranty (Optional)</Label>
+          <Label htmlFor="customNote">Additional Remarks (Optional)</Label>
           <Textarea
             id="customNote"
             placeholder="Enter any additional notes to include in the invoice..."

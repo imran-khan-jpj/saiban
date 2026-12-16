@@ -225,7 +225,8 @@
 
   .invoice-print-header,
   .invoice-print-meta,
-  .invoice-print-bottom {
+  .invoice-print-bottom,
+  .invoice-print-warranty {
     break-inside: avoid !important;
     page-break-inside: avoid !important;
   }
